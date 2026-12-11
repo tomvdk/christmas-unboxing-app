@@ -1,10 +1,71 @@
 ﻿using Android.App;
 using Android.Content.PM;
 using Android.OS;
+using Android.Views;
+using AndroidX.Core.View;
 
 namespace ChristmasBox;
 
-[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, LaunchMode = LaunchMode.SingleTop, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
+[Activity(Theme = "@style/Maui.SplashTheme", MainLauncher = true, ResizeableActivity = true, LaunchMode = LaunchMode.SingleTask, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    private bool _videoMode;
+    private bool _keepScreenOn;
+
+    public void SetVideoMode(bool enabled)
+    {
+        _videoMode = enabled;
+        ApplySystemBars();
+        SetPlaybackScreenOn(enabled);
+    }
+
+    public void SetPlaybackScreenOn(bool enabled)
+    {
+        _keepScreenOn = enabled;
+        var window = Window ?? throw new InvalidOperationException("Het Android-venster is niet beschikbaar.");
+        if (enabled)
+        {
+            window.AddFlags(WindowManagerFlags.KeepScreenOn);
+        }
+        else
+        {
+            window.ClearFlags(WindowManagerFlags.KeepScreenOn);
+        }
+    }
+
+    public override void OnWindowFocusChanged(bool hasFocus)
+    {
+        base.OnWindowFocusChanged(hasFocus);
+        if (hasFocus)
+        {
+            ApplySystemBars();
+        }
+    }
+
+    protected override void OnPause()
+    {
+        Window?.ClearFlags(WindowManagerFlags.KeepScreenOn);
+        base.OnPause();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        SetPlaybackScreenOn(_keepScreenOn);
+    }
+
+    private void ApplySystemBars()
+    {
+        var window = Window ?? throw new InvalidOperationException("Het Android-venster is niet beschikbaar.");
+        var controller = new WindowInsetsControllerCompat(window, window.DecorView);
+        if (_videoMode)
+        {
+            controller.SystemBarsBehavior = WindowInsetsControllerCompat.BehaviorShowTransientBarsBySwipe;
+            controller.Hide(WindowInsetsCompat.Type.SystemBars());
+        }
+        else
+        {
+            controller.Show(WindowInsetsCompat.Type.SystemBars());
+        }
+    }
 }

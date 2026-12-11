@@ -6,12 +6,18 @@ using CommunityToolkit.Mvvm.Input;
 namespace ChristmasBox.ViewModels;
 
 /// <summary>
-/// ViewModel voor het hoofdscherm: toont de verbindingsstatus en het
-/// grote berichtencentrum, en reageert op BLE-events van de BluetoothService.
+/// Beheert de verbindingsstatus en de videomodus, zonder een UI-control te kennen.
 /// </summary>
 public partial class MainViewModel : ObservableObject
 {
     private readonly IBluetoothService _bluetoothService;
+
+    [ObservableProperty]
+    private BoxState _currentState = BoxState.Waiting;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    private bool _isVideoVisible;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConnectionStatus))]
@@ -37,6 +43,25 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Leesbare verbindingsstatus voor de UI.</summary>
     public string ConnectionStatus => IsConnected ? "Verbonden" : "Niet verbonden";
 
+    public bool IsStatusVisible => !IsVideoVisible;
+
+    partial void OnCurrentStateChanged(BoxState value)
+    {
+        IsVideoVisible = value == BoxState.Playing;
+    }
+
+    public void ResetToWaiting()
+    {
+        CurrentState = BoxState.Waiting;
+        StatusText = "Waiting for Christmas...";
+    }
+
+    public void ReportPlaybackFailure(string message)
+    {
+        ResetToWaiting();
+        StatusText = $"Video afspelen mislukt: {message}";
+    }
+
     private bool CanConnect() => !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanConnect))]
@@ -54,9 +79,12 @@ public partial class MainViewModel : ObservableObject
 
             StatusText = "Searching for ChristmasBox...";
             var connected = await _bluetoothService.ConnectAsync();
-            StatusText = connected
-                ? "Waiting for Christmas..."
-                : "ChristmasBox niet gevonden 😢";
+            if (CurrentState == BoxState.Waiting)
+            {
+                StatusText = connected
+                    ? "Waiting for Christmas..."
+                    : "ChristmasBox niet gevonden 😢";
+            }
         }
         finally
         {
@@ -84,23 +112,37 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Centrale plek om BLE-events af te handelen.
-    /// Nieuwe triggers (video, muziek, foto's, ...) voeg je hier toe.
+    /// BLE-callbacks wijzigen de toestand uitsluitend op de main thread.
     /// </summary>
     private void OnBoxEventReceived(object? sender, BoxEventReceivedEventArgs e)
     {
-        // BLE-callbacks komen op een achtergrondthread binnen;
-        // UI-updates moeten op de main thread gebeuren.
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            StatusText = e.EventType switch
+            switch (e.EventType)
             {
-                BoxEventType.MerryChristmas => "🎄 MERRY CHRISTMAS 🎄",
-                BoxEventType.PlayVideo => "🎬 Play Video (coming soon)",
-                BoxEventType.PlayMusic => "🎵 Play Music (coming soon)",
-                BoxEventType.ShowPhotos => "🖼️ Show Photos (coming soon)",
-                _ => $"Onbekend event ({e.RawValue})",
-            };
+                case BoxEventType.BoxOpened:
+                    if (DeviceInfo.Version.Major < 8)
+                    {
+                        StatusText = "Video vereist Android 8.0 of hoger.";
+                        break;
+                    }
+
+                    if (CurrentState != BoxState.Playing)
+                    {
+                        StatusText = string.Empty;
+                        CurrentState = BoxState.Playing;
+                    }
+                    break;
+                case BoxEventType.BoxClosed:
+                    ResetToWaiting();
+                    break;
+                default:
+                    if (CurrentState == BoxState.Waiting)
+                    {
+                        StatusText = $"Onbekend event ({e.RawValue})";
+                    }
+                    break;
+            }
         });
     }
 

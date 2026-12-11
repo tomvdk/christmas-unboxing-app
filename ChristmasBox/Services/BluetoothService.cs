@@ -9,15 +9,14 @@ namespace ChristmasBox.Services;
 
 /// <summary>
 /// BLE-service op basis van Plugin.BLE.
-/// Scant naar de ESP32-C3 ("ChristmasBox"), verbindt automatisch en luistert
+/// Scant naar de ESP32-S3 ("ChristmasBox"), verbindt automatisch en luistert
 /// naar notificaties op de event-characteristic. Elke ontvangen byte wordt
 /// vertaald naar een <see cref="BoxEventType"/> en gepubliceerd via
-/// <see cref="BoxEventReceived"/>, zodat er later eenvoudig extra triggers
-/// (video, muziek, foto's, ...) toegevoegd kunnen worden.
+/// <see cref="BoxEventReceived"/>: 1 = BOX_OPENED, 2 = BOX_CLOSED.
 /// </summary>
 public sealed class BluetoothService : IBluetoothService
 {
-    // Naam waarmee de ESP32-C3 zichzelf adverteert.
+    // Naam waarmee de ESP32-S3 zichzelf adverteert.
     private const string DeviceName = "ChristmasBox";
 
     // UUID's zoals geconfigureerd op de ESP32.

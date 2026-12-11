@@ -4,10 +4,36 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:vm="clr-namespace:ChristmasBox.ViewModels"
+    xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
     x:DataType="vm:MainViewModel"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    NavigationPage.HasNavigationBar="False"
+    SafeAreaEdges="None"
+    BackgroundColor="Black"
     Title="ChristmasBox">
 
-    <Grid Padding="24" RowDefinitions="Auto,Auto,*" RowSpacing="24">
+    <ContentPage.Resources>
+        <DataTemplate x:Key="VideoTemplate">
+            <toolkit:MediaElement
+                HorizontalOptions="Fill"
+                VerticalOptions="Fill"
+                Aspect="AspectFill"
+                ShouldShowPlaybackControls="False"
+                ShouldAutoPlay="False"
+                ShouldLoopPlayback="False"
+                ShouldMute="False"
+                Volume="1"
+                MediaOpened="OnMediaOpened"
+                MediaEnded="OnMediaEnded"
+                MediaFailed="OnMediaFailed" />
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid>
+      <Grid Padding="24" RowDefinitions="Auto,Auto,*" RowSpacing="24"
+            BackgroundColor="{AppThemeBinding Light=White, Dark=#121212}"
+            IsVisible="{Binding IsStatusVisible}">
 
         <!-- Verbindingsstatus: Verbonden / Niet verbonden -->
         <HorizontalStackLayout Grid.Row="0" HorizontalOptions="Center" Spacing="8">
@@ -55,6 +81,13 @@
                 HorizontalTextAlignment="Center" />
         </Border>
 
+      </Grid>
+
+      <ContentView
+          x:Name="VideoHost"
+          IsVisible="{Binding IsVideoVisible}"
+          HorizontalOptions="Fill"
+          VerticalOptions="Fill" />
     </Grid>
 
 </ContentPage>

@@ -2,7 +2,7 @@
 
 De Android-app communiceert via Bluetooth Low Energy (BLE) met een ESP32.
 De huidige test verstuurt een gesimuleerd event; de Hall-sensor is nog niet
-aangesloten. Video, muziek en foto's zijn nog niet geïmplementeerd.
+aangesloten. De app speelt bij het openen een fullscreen video af.
 
 ## Hardware
 
@@ -185,12 +185,58 @@ krijgen, bijvoorbeeld via USB of een powerbank.
 1. Laat de ESP32 met de testfirmware aanstaan. Schakel Bluetooth op de telefoon
    in en open de ChristmasBox-app.
 2. Tik op **Verbinden** en accepteer de gevraagde Bluetooth-permissies.
-3. Bij een succesvolle verbinding verschijnt binnen ongeveer 5 seconden
-   **MERRY CHRISTMAS**. Dit is getest met de ESP32-S3 en de Android-telefoon.
+3. Bij een succesvolle verbinding start binnen ongeveer 5 seconden de fullscreen
+   video. De BLE-verbinding is eerder getest met de ESP32-S3 en de Android-telefoon;
+   de videoweergave moet op het toestel worden gecontroleerd.
 
 **Over de lucht:** de ESP32 stuurt BLE-notificaties met byte `1`; de app op de
-telefoon vertaalt die naar het bericht. Er wordt hierbij geen nieuwe firmware
+telefoon vertaalt die naar videomodus. Er wordt hierbij geen nieuwe firmware
 of app geïnstalleerd.
+
+### Definitief BLE-protocol en videoweergave
+
+- `1 = BOX_OPENED`: `BoxState.Playing`, alle status-UI verdwijnt en de video
+  start vanaf positie 0, met geluid en zonder playback controls.
+- Herhaalde OPEN-notificaties tijdens dezelfde opening starten de video niet opnieuw.
+- `2 = BOX_CLOSED`: de speler stopt en reset naar positie 0. De app keert terug
+  naar `BoxState.Waiting` met **Waiting for Christmas...**.
+- Na de volgende CLOSE → OPEN begint de video opnieuw bij 0.
+- Aan het natuurlijke video-einde blijft de videomodus actief tot CLOSE,
+  zonder automatisch herhalen; het scherm wordt dan niet langer wakker gehouden.
+- Bij verlaten van het scherm of achtergrondmodus stopt de video. Een
+  afspeelfout wordt gelogd en zichtbaar gemaakt op het statusscherm.
+
+De app speelt [Avicii.mp4](ChristmasBox/Resources/Raw/Avicii.mp4) af.
+Hij wordt als `MauiAsset` verpakt en vooraf naar de app-opslag gekopieerd:
+`MediaSource.FromFile` vereist een fysiek bestandspad, geen assetnaam.
+Om een andere video te gebruiken, plaats je die in `ChristmasBox/Resources/Raw`
+en pas je `VideoFileName` in `MainPage.xaml.cs` aan de exacte bestandsnaam aan.
+Een bestand in `ChristmasBox/video` wordt niet automatisch in de app verpakt.
+De bron blijft geladen tussen openingen; Android `MediaElement.Stop()` voert
+intern ook `SeekTo(0)` uit. Hierdoor is geen asynchrone seek nodig die een
+volgend CLOSE/OPEN-event zou kunnen inhalen.
+
+[BluetoothService](ChristmasBox/Services/BluetoothService.cs) publiceert uitsluitend
+protocol-events. [MainViewModel](ChristmasBox/ViewModels/MainViewModel.cs) verwerkt
+die op de main thread en beheert de toestand.
+[MainPage](ChristmasBox/Views/MainPage.xaml.cs) bestuurt de `MediaElement`.
+[MainActivity](ChristmasBox/Platforms/Android/MainActivity.cs) verbergt tijdens
+videomodus de Android-systeembalken en gebruikt `WindowManagerFlags.KeepScreenOn`.
+De navigatiebalk is verborgen en de video gebruikt `AspectFill`.
+
+NuGet: `CommunityToolkit.Maui` 14.0.1, `CommunityToolkit.Maui.MediaElement` 8.0.1,
+en de bestaande `CommunityToolkit.Mvvm` 8.4.2. De echte properties heten
+`ShouldAutoPlay` en `ShouldShowPlaybackControls`; beide staan op `False`.
+Achtergrondweergave en een media-foreground-service zijn niet ingeschakeld.
+De bestaande minimumversie API 21 blijft behouden. Op Android 5–7 blijft BLE
+beschikbaar, maar OPEN toont **Video vereist Android 8.0 of hoger.**
+De MediaElement-handler en de speler worden alleen vanaf API 26 aangemaakt.
+
+Controleer op een echte telefoon: CLOSE → OPEN → herhaalde OPEN → CLOSE →
+OPEN, inclusief een snelle OPEN/CLOSE tijdens het voorbereiden van de video.
+Controleer positie 0 bij iedere nieuwe opening, onmiddellijk stoppen, geluid,
+fullscreen, geen dimmen tijdens playback en herstel van de systeembalken na CLOSE.
+De tijdelijke testsketch hierboven verstuurt alleen OPEN en test dus geen CLOSE.
 
 ## Na het testen
 
