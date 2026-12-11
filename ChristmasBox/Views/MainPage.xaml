@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ChristmasBox.Views.MainPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ChristmasBox.ViewModels"
+    x:DataType="vm:MainViewModel"
+    Title="ChristmasBox">
+
+    <Grid Padding="24" RowDefinitions="Auto,Auto,*" RowSpacing="24">
+
+        <!-- Verbindingsstatus: Verbonden / Niet verbonden -->
+        <HorizontalStackLayout Grid.Row="0" HorizontalOptions="Center" Spacing="8">
+            <Ellipse
+                WidthRequest="14"
+                HeightRequest="14"
+                VerticalOptions="Center">
+                <Ellipse.Triggers>
+                    <DataTrigger TargetType="Ellipse" Binding="{Binding IsConnected}" Value="True">
+                        <Setter Property="Fill" Value="Green" />
+                    </DataTrigger>
+                    <DataTrigger TargetType="Ellipse" Binding="{Binding IsConnected}" Value="False">
+                        <Setter Property="Fill" Value="Red" />
+                    </DataTrigger>
+                </Ellipse.Triggers>
+            </Ellipse>
+            <Label
+                Text="{Binding ConnectionStatus}"
+                FontSize="18"
+                VerticalOptions="Center" />
+        </HorizontalStackLayout>
+
+        <!-- Verbind-knop -->
+        <Button
+            Grid.Row="1"
+            Text="Verbinden"
+            FontSize="18"
+            HorizontalOptions="Center"
+            MinimumWidthRequest="200"
+            Command="{Binding ConnectCommand}" />
+
+        <!-- Groot berichtencentrum -->
+        <Border
+            Grid.Row="2"
+            Stroke="DarkGreen"
+            StrokeThickness="2"
+            StrokeShape="RoundRectangle 16"
+            Padding="16">
+            <Label
+                Text="{Binding StatusText}"
+                FontSize="36"
+                FontAttributes="Bold"
+                HorizontalOptions="Center"
+                VerticalOptions="Center"
+                HorizontalTextAlignment="Center" />
+        </Border>
+
+    </Grid>
+
+</ContentPage>
