@@ -29,6 +29,7 @@ public static class MauiProgram
 		// - BluetoothService als singleton zodat de BLE-verbinding de hele app-lifetime meegaat.
 		// - MainViewModel als singleton zodat de status behouden blijft bij navigatie.
 		builder.Services.AddSingleton<IBluetoothService, BluetoothService>();
+		builder.Services.AddSingleton<IVideoCatalogService, VideoCatalogService>();
 		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddSingleton<MainPage>();
 

@@ -3,6 +3,7 @@ using Android.Content.PM;
 using Android.OS;
 using Android.Views;
 using AndroidX.Core.View;
+using ChristmasBox.Models;
 
 namespace ChristmasBox;
 
@@ -11,12 +12,35 @@ public class MainActivity : MauiAppCompatActivity
 {
     private bool _videoMode;
     private bool _keepScreenOn;
+    private ScreenOrientation? _previousOrientation;
+
+    public void SetPlaybackOrientation(PlaybackOrientation? orientation)
+    {
+        if (orientation is not null)
+        {
+            _previousOrientation ??= RequestedOrientation;
+            var requested = orientation.Value switch
+            {
+                PlaybackOrientation.Portrait => ScreenOrientation.Portrait,
+                PlaybackOrientation.Landscape => ScreenOrientation.Landscape,
+                _ => throw new ArgumentOutOfRangeException(nameof(orientation), orientation, null)
+            };
+            if (RequestedOrientation != requested)
+            {
+                RequestedOrientation = requested;
+            }
+        }
+        else if (_previousOrientation is { } previous)
+        {
+            RequestedOrientation = previous;
+            _previousOrientation = null;
+        }
+    }
 
     public void SetVideoMode(bool enabled)
     {
         _videoMode = enabled;
         ApplySystemBars();
-        SetPlaybackScreenOn(enabled);
     }
 
     public void SetPlaybackScreenOn(bool enabled)

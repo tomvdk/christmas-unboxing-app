@@ -5,6 +5,15 @@
 
 BLECharacteristic* eventCharacteristic;
 
+class ChristmasBoxServerCallbacks : public BLEServerCallbacks
+{
+    void onDisconnect(BLEServer* server) override
+    {
+        BLEDevice::startAdvertising();
+        Serial.println("Verbinding verbroken; ChristmasBox opnieuw vindbaar");
+    }
+};
+
 #define HALL_PIN 2
 
 bool boxOpened = false;
@@ -20,13 +29,14 @@ void setup()
     BLEDevice::init("ChristmasBox");
 
     BLEServer* server = BLEDevice::createServer();
+    server->setCallbacks(new ChristmasBoxServerCallbacks());
 
     BLEService* service = server->createService(
-        "12345678-1234-1234-1234-1234567890ab"
+        "09339724-f7dc-4a1e-a77d-0918459e7a24"
     );
 
     eventCharacteristic = service->createCharacteristic(
-        "abcdefab-1234-1234-1234-abcdefabcdef",
+        "1743902b-4379-4c3b-b221-6b7bb74d76b2",
         BLECharacteristic::PROPERTY_READ |
         BLECharacteristic::PROPERTY_NOTIFY
     );

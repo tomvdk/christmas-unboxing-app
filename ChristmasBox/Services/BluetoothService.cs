@@ -20,8 +20,8 @@ public sealed class BluetoothService : IBluetoothService
     private const string DeviceName = "ChristmasBox";
 
     // UUID's zoals geconfigureerd op de ESP32.
-    private static readonly Guid ServiceUuid = Guid.Parse("12345678-1234-1234-1234-1234567890ab");
-    private static readonly Guid CharacteristicUuid = Guid.Parse("abcdefab-1234-1234-1234-abcdefabcdef");
+    private static readonly Guid ServiceUuid = Guid.Parse("09339724-f7dc-4a1e-a77d-0918459e7a24");
+    private static readonly Guid CharacteristicUuid = Guid.Parse("1743902b-4379-4c3b-b221-6b7bb74d76b2");
 
     private const int ScanTimeoutMs = 15_000;
 

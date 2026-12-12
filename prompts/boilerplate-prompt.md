@@ -19,9 +19,9 @@ Platform:
 BLE:
 - Gebruik Plugin.BLE NuGet package.
 - Service UUID:
-  12345678-1234-1234-1234-1234567890ab
+  09339724-f7dc-4a1e-a77d-0918459e7a24
 - Characteristic UUID:
-  abcdefab-1234-1234-1234-abcdefabcdef
+  1743902b-4379-4c3b-b221-6b7bb74d76b2
 
 Architectuur:
 - Services/BluetoothService.cs
