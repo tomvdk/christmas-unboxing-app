@@ -1,6 +1,7 @@
 ﻿using ChristmasBox.Services;
 using ChristmasBox.ViewModels;
 using ChristmasBox.Views;
+using CommunityToolkit.Maui;
 using Microsoft.Extensions.Logging;
 
 namespace ChristmasBox;
@@ -12,16 +13,23 @@ public static class MauiProgram
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
+			.UseMauiCommunityToolkit()
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
+		if (OperatingSystem.IsAndroidVersionAtLeast(26))
+		{
+			builder.UseMauiCommunityToolkitMediaElement(isAndroidForegroundServiceEnabled: false);
+		}
+
 		// Dependency injection:
 		// - BluetoothService als singleton zodat de BLE-verbinding de hele app-lifetime meegaat.
 		// - MainViewModel als singleton zodat de status behouden blijft bij navigatie.
 		builder.Services.AddSingleton<IBluetoothService, BluetoothService>();
+		builder.Services.AddSingleton<IVideoCatalogService, VideoCatalogService>();
 		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddSingleton<MainPage>();
 
