@@ -13,11 +13,39 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly IBluetoothService _bluetoothService;
     private readonly IVideoCatalogService _videoCatalogService;
+    private readonly ThemeManager _themeManager;
+    private bool _updatingThemeSelection;
     private CancellationTokenSource? _videoStartCancellation;
+    private int _playbackRevision;
+
+    [ObservableProperty]
+    private ThemeCategory _selectedThemeCategory;
+
+    [ObservableProperty]
+    private ThemeVariant _selectedThemeVariant;
+
+    [ObservableProperty]
+    private IThemeDefinition _selectedTheme;
+
+    [ObservableProperty]
+    private IReadOnlyList<ThemeVariant> _themeVariants = Array.Empty<ThemeVariant>();
+
+    [ObservableProperty]
+    private string _endingTitle;
+
+    [ObservableProperty]
+    private string _endingMessage;
+
+    [ObservableProperty]
+    private ExperienceDefinition? _currentExperience;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsEndingVisible))]
+    [NotifyPropertyChangedFor(nameof(IsReadyScreenVisible))]
     [NotifyPropertyChangedFor(nameof(CanSelectVideo))]
+    [NotifyPropertyChangedFor(nameof(CanManageOwnVideo))]
+    [NotifyPropertyChangedFor(nameof(ReadyHint))]
     [NotifyCanExecuteChangedFor(nameof(SetReadyForBoxingCommand))]
     private BoxState _currentState = BoxState.Waiting;
 
@@ -27,41 +55,78 @@ public partial class MainViewModel : ObservableObject
     private bool _isVideoVisible;
 
     [ObservableProperty]
+    private bool _isVideoCloseVisible;
+
+    [ObservableProperty]
+    private bool _isEndingCloseVisible;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
     [NotifyPropertyChangedFor(nameof(IsReadyScreenVisible))]
+    [NotifyPropertyChangedFor(nameof(IsEndingVisible))]
     [NotifyPropertyChangedFor(nameof(CanSelectVideo))]
+    [NotifyPropertyChangedFor(nameof(CanManageOwnVideo))]
     [NotifyCanExecuteChangedFor(nameof(SetReadyForBoxingCommand))]
     private bool _isReadyForBoxing;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConnectionStatus))]
+    [NotifyPropertyChangedFor(nameof(DeviceButtonText))]
+    [NotifyPropertyChangedFor(nameof(ReadyHint))]
     [NotifyCanExecuteChangedFor(nameof(SetReadyForBoxingCommand))]
     private bool _isConnected;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConnectCommand))]
+    [NotifyPropertyChangedFor(nameof(CanSelectVideo))]
+    [NotifyPropertyChangedFor(nameof(CanManageOwnVideo))]
+    [NotifyPropertyChangedFor(nameof(ReadyHint))]
     [NotifyCanExecuteChangedFor(nameof(SetReadyForBoxingCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanManageOwnVideo))]
+    [NotifyPropertyChangedFor(nameof(ReadyHint))]
     [NotifyCanExecuteChangedFor(nameof(SetReadyForBoxingCommand))]
     private VideoOption? _selectedVideo;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ReadyHint))]
     [NotifyCanExecuteChangedFor(nameof(SetReadyForBoxingCommand))]
     private bool _isSelectedVideoPrepared;
 
     [ObservableProperty]
     private PlaybackOrientation _selectedPlaybackOrientation = PlaybackOrientation.Portrait;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectionStatus))]
+    private BleDeviceOption? _connectedDevice;
+
+    [ObservableProperty]
+    private bool _isImporting;
+
+    [ObservableProperty]
+    private double _importProgress;
+
+    [ObservableProperty]
+    private string _importStatus = string.Empty;
+
     /// <summary>De grote berichtentekst in het midden van het scherm.</summary>
     [ObservableProperty]
-    private string _statusText = "Waiting for Christmas...";
+    private string _statusText = "Every gift has a story.";
 
-    public MainViewModel(IBluetoothService bluetoothService, IVideoCatalogService videoCatalogService)
+    public MainViewModel(IBluetoothService bluetoothService, IVideoCatalogService videoCatalogService,
+        ThemeManager themeManager)
     {
         _bluetoothService = bluetoothService;
         _videoCatalogService = videoCatalogService;
+        _themeManager = themeManager;
+        _selectedTheme = themeManager.CurrentTheme;
+        _selectedThemeCategory = _selectedTheme.Category;
+        _selectedThemeVariant = _selectedTheme.Variant;
+        _themeVariants = themeManager.GetVariants(_selectedThemeCategory);
+        var endingDefaults = themeManager.GetEndingDefaults();
+        _endingTitle = endingDefaults.Title;
+        _endingMessage = endingDefaults.Message;
 
         // Reageren op events uit de BLE-laag.
         _bluetoothService.BoxEventReceived += OnBoxEventReceived;
@@ -69,24 +134,40 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Leesbare verbindingsstatus voor de UI.</summary>
-    public string ConnectionStatus => IsConnected ? "Verbonden" : "Niet verbonden";
+    public string ConnectionStatus => IsConnected && ConnectedDevice is { } device
+        ? $"Verbonden met {device.DisplayName} ({device.ShortId})" : "Niet verbonden";
+
+    public string DeviceButtonText => IsConnected ? "Ander apparaat kiezen" : "Kies apparaat";
+
+    public string ReadyHint => IsBusy ? "Even wachten tot de huidige actie klaar is."
+        : !IsConnected ? "Kies een apparaat en bevestig de verbinding."
+        : SelectedVideo is null ? "Kies een cadeauvideo."
+        : !IsSelectedVideoPrepared ? "De geselecteerde video wordt voorbereid."
+        : "Klaar: tik op Klaar voor uitpakken.";
 
     public ObservableCollection<VideoOption> Videos { get; } = new();
+
+    public IReadOnlyList<ThemeCategory> ThemeCategories => _themeManager.Categories;
 
     public IReadOnlyList<PlaybackOrientation> PlaybackOrientations { get; } =
         Enum.GetValues<PlaybackOrientation>();
 
     public event EventHandler? BoxClosed;
 
-    public bool IsStatusVisible => !IsVideoVisible && !IsReadyForBoxing;
+    public bool IsStatusVisible => !IsVideoVisible && !IsReadyForBoxing && !IsEndingVisible;
 
-    public bool IsReadyScreenVisible => IsReadyForBoxing && !IsVideoVisible;
+    public bool IsReadyScreenVisible => IsReadyForBoxing && !IsVideoVisible && !IsEndingVisible;
 
-    public bool CanSelectVideo => !IsReadyForBoxing && CurrentState != BoxState.Playing;
+    public bool IsEndingVisible => IsReadyForBoxing
+        && (CurrentState is BoxState.FadingToEnding or BoxState.ShowingEnding);
 
-    public async Task LoadVideosAsync()
+    public bool CanSelectVideo => !IsBusy && !IsReadyForBoxing && CurrentState == BoxState.Waiting;
+
+    public bool CanManageOwnVideo => CanSelectVideo && SelectedVideo?.IsImported == true;
+
+    public async Task LoadVideosAsync(bool reload = false)
     {
-        if (Videos.Count > 0)
+        if (!reload && Videos.Count > 0)
         {
             return;
         }
@@ -94,12 +175,15 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var videos = await _videoCatalogService.LoadAsync();
+            var selected = SelectedVideo;
+            Videos.Clear();
             foreach (var video in videos)
             {
                 Videos.Add(video);
             }
-
-            StatusText = "Selecteer een video en maak verbinding met ChristmasBox.";
+            SelectedVideo = selected is null ? null
+                : videos.FirstOrDefault(video => video.FileName == selected.FileName && video.IsImported == selected.IsImported);
+            StatusText = "Selecteer een video en maak verbinding met een Unfold-apparaat.";
         }
         catch (Exception ex)
         {
@@ -109,9 +193,11 @@ public partial class MainViewModel : ObservableObject
 
     public void ResetToWaiting()
     {
+        _playbackRevision++;
         _videoStartCancellation?.Cancel();
+        IsEndingCloseVisible = false;
         CurrentState = BoxState.Waiting;
-        StatusText = IsReadyForBoxing ? string.Empty : "Waiting for Christmas...";
+        StatusText = IsReadyForBoxing ? string.Empty : "Every gift has a story.";
     }
 
     public void SetVideoPrepared(bool isPrepared)
@@ -139,37 +225,41 @@ public partial class MainViewModel : ObservableObject
     {
         ResetToWaiting();
         IsReadyForBoxing = false;
-        StatusText = IsConnected ? "Waiting for Christmas..." : "Niet verbonden met ChristmasBox.";
+        CurrentExperience = null;
+        StatusText = IsConnected ? "Every gift has a story." : "Niet verbonden met een Unfold-apparaat.";
     }
 
-    private bool CanConnect() => !IsBusy;
-
-    [RelayCommand(CanExecute = nameof(CanConnect))]
-    private async Task ConnectAsync()
+    public void RefreshConnection()
     {
-        IsBusy = true;
+        ConnectedDevice = _bluetoothService.ConnectedDevice;
+        IsConnected = _bluetoothService.IsConnected;
+        if (!IsConnected && IsReadyForBoxing)
+        {
+            CancelReadyMode();
+        }
+    }
+
+    public void SelectTheme(ThemeCategory category, ThemeVariant variant)
+    {
+        var themeVariants = _themeManager.GetVariants(category);
+        if (!themeVariants.Contains(variant))
+        {
+            throw new ArgumentException($"Theme {category}.{variant} is not registered.", nameof(variant));
+        }
+
+        _updatingThemeSelection = true;
         try
         {
-            // Android 12+ vereist runtime-permissies voor BLE-scan/connect.
-            if (!await RequestBluetoothPermissionsAsync())
-            {
-                StatusText = "Bluetooth-permissies geweigerd";
-                return;
-            }
-
-            StatusText = "Searching for ChristmasBox...";
-            var connected = await _bluetoothService.ConnectAsync();
-            if (!IsReadyForBoxing && CurrentState == BoxState.Waiting)
-            {
-                StatusText = connected
-                    ? Videos.Count > 0 ? "Kies een video en tik op Ready for boxing." : "Waiting for Christmas..."
-                    : "ChristmasBox niet gevonden 😢";
-            }
+            SelectedThemeCategory = category;
+            ThemeVariants = themeVariants;
+            SelectedThemeVariant = variant;
         }
         finally
         {
-            IsBusy = false;
+            _updatingThemeSelection = false;
         }
+
+        ApplySelectedTheme();
     }
 
     private bool CanSetReadyForBoxing() =>
@@ -183,6 +273,8 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSetReadyForBoxing))]
     private void SetReadyForBoxing()
     {
+        var video = SelectedVideo ?? throw new InvalidOperationException("Selecteer eerst een cadeauvideo.");
+        CurrentExperience = _themeManager.CreateExperience(video.Name, EndingTitle, EndingMessage);
         IsReadyForBoxing = true;
         StatusText = string.Empty;
     }
@@ -190,9 +282,58 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void CancelReady() => CancelReadyMode();
 
+    [RelayCommand]
+    private void ShowVideoClose()
+    {
+        if (IsVideoVisible)
+        {
+            IsVideoCloseVisible = true;
+        }
+    }
+
+    [RelayCommand]
+    private void ShowEndingClose()
+    {
+        if (CurrentState == BoxState.ShowingEnding && IsEndingVisible)
+        {
+            IsEndingCloseVisible = true;
+        }
+    }
+
     partial void OnCurrentStateChanged(BoxState value)
     {
-        IsVideoVisible = value == BoxState.Playing;
+        if (value != BoxState.FadingToEnding)
+        {
+            IsVideoCloseVisible = false;
+        }
+        if (value != BoxState.ShowingEnding)
+        {
+            IsEndingCloseVisible = false;
+        }
+        IsVideoVisible = value is BoxState.Playing or BoxState.FadingToEnding;
+    }
+
+    public bool TryBeginEndingTransition(out int playbackRevision)
+    {
+        playbackRevision = _playbackRevision;
+        if (!IsReadyForBoxing || CurrentState != BoxState.Playing || CurrentExperience is null)
+        {
+            return false;
+        }
+        IsEndingCloseVisible = false;
+        CurrentState = BoxState.FadingToEnding;
+        return true;
+    }
+
+    public bool CompleteEndingTransition(int playbackRevision)
+    {
+        if (playbackRevision != _playbackRevision || !IsReadyForBoxing
+            || CurrentState != BoxState.FadingToEnding)
+        {
+            return false;
+        }
+        CurrentState = BoxState.ShowingEnding;
+        return true;
     }
 
     partial void OnSelectedVideoChanged(VideoOption? value)
@@ -200,23 +341,52 @@ public partial class MainViewModel : ObservableObject
         IsSelectedVideoPrepared = false;
     }
 
-    private static async Task<bool> RequestBluetoothPermissionsAsync()
+    partial void OnSelectedThemeCategoryChanged(ThemeCategory value)
     {
-        // Dekt BLUETOOTH_SCAN / BLUETOOTH_CONNECT op Android 12+ (API 31+).
-        var bluetoothStatus = await Permissions.RequestAsync<Permissions.Bluetooth>();
-        if (bluetoothStatus != PermissionStatus.Granted)
+        if (_updatingThemeSelection)
         {
-            return false;
+            return;
         }
 
-        // Op Android 11 en lager is locatie vereist om BLE te scannen.
-        if (DeviceInfo.Platform == DevicePlatform.Android && !OperatingSystem.IsAndroidVersionAtLeast(31))
-        {
-            var locationStatus = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
-            return locationStatus == PermissionStatus.Granted;
-        }
+        var variants = _themeManager.GetVariants(value);
+        _updatingThemeSelection = true;
+        ThemeVariants = variants;
+        SelectedThemeVariant = variants.Contains(SelectedThemeVariant) ? SelectedThemeVariant : variants[0];
+        _updatingThemeSelection = false;
+        ApplySelectedTheme();
+    }
 
-        return true;
+    partial void OnSelectedThemeVariantChanged(ThemeVariant value)
+    {
+        if (_updatingThemeSelection)
+        {
+            return;
+        }
+        if (!ThemeVariants.Contains(value))
+        {
+            // Android can clear SelectedItem while a picker's ItemsSource is replaced.
+            _updatingThemeSelection = true;
+            SelectedThemeVariant = SelectedTheme.Variant;
+            _updatingThemeSelection = false;
+            return;
+        }
+        ApplySelectedTheme();
+    }
+
+    private void ApplySelectedTheme()
+    {
+        var previousDefaults = _themeManager.GetEndingDefaults();
+        _themeManager.SetTheme(SelectedThemeCategory, SelectedThemeVariant);
+        SelectedTheme = _themeManager.CurrentTheme;
+        var defaults = _themeManager.GetEndingDefaults();
+        if (EndingTitle == previousDefaults.Title || string.IsNullOrWhiteSpace(EndingTitle))
+        {
+            EndingTitle = defaults.Title;
+        }
+        if (EndingMessage == previousDefaults.Message || string.IsNullOrWhiteSpace(EndingMessage))
+        {
+            EndingMessage = defaults.Message;
+        }
     }
 
     /// <summary>
@@ -224,43 +394,47 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     private void OnBoxEventReceived(object? sender, BoxEventReceivedEventArgs e)
     {
-        MainThread.BeginInvokeOnMainThread(() =>
+        MainThread.BeginInvokeOnMainThread(() => HandleBoxEvent(e));
+    }
+
+    internal void HandleBoxEvent(BoxEventReceivedEventArgs e)
+    {
+        switch (e.EventType)
         {
-            switch (e.EventType)
-            {
-                case BoxEventType.BoxOpened:
-                    if (!IsReadyForBoxing || SelectedVideo is null)
-                    {
-                        StatusText = "Selecteer een video en tik op Ready for boxing.";
-                        break;
-                    }
+            case BoxEventType.BoxOpened:
+                if (!IsReadyForBoxing || SelectedVideo is null)
+                {
+                    StatusText = "Selecteer een video en tik op Klaar voor uitpakken.";
+                    break;
+                }
 
-                    if (DeviceInfo.Version.Major < 8)
-                    {
-                        IsReadyForBoxing = false;
-                        StatusText = "Video vereist Android 8.0 of hoger.";
-                        break;
-                    }
+                if (CurrentState != BoxState.Waiting)
+                {
+                    break;
+                }
 
-                    if (CurrentState == BoxState.Waiting)
-                    {
-                        StatusText = string.Empty;
-                        CurrentState = BoxState.Starting;
-                        _ = StartVideoAfterDelayAsync();
-                    }
+                if (DeviceInfo.Version.Major < 8)
+                {
+                    IsReadyForBoxing = false;
+                    StatusText = "Video vereist Android 8.0 of hoger.";
                     break;
-                case BoxEventType.BoxClosed:
-                    ResetToWaiting();
-                    BoxClosed?.Invoke(this, EventArgs.Empty);
-                    break;
-                default:
-                    if (CurrentState == BoxState.Waiting)
-                    {
-                        StatusText = $"Onbekend event ({e.RawValue})";
-                    }
-                    break;
-            }
-        });
+                }
+
+                StatusText = string.Empty;
+                CurrentState = BoxState.Starting;
+                _ = StartVideoAfterDelayAsync();
+                break;
+            case BoxEventType.BoxClosed:
+                ResetToWaiting();
+                BoxClosed?.Invoke(this, EventArgs.Empty);
+                break;
+            default:
+                if (CurrentState == BoxState.Waiting)
+                {
+                    StatusText = $"Onbekende gebeurtenis ({e.RawValue})";
+                }
+                break;
+        }
     }
 
     private async Task StartVideoAfterDelayAsync()
@@ -295,6 +469,7 @@ public partial class MainViewModel : ObservableObject
         MainThread.BeginInvokeOnMainThread(() =>
         {
             IsConnected = connected;
+            ConnectedDevice = _bluetoothService.ConnectedDevice;
             if (!connected && IsReadyForBoxing)
             {
                 CancelReadyMode();

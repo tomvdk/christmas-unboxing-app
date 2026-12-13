@@ -20,14 +20,14 @@
 		<MauiXamlInflator>SourceGen</MauiXamlInflator>
 
 		<!-- Display name -->
-		<ApplicationTitle>ChristmasBox</ApplicationTitle>
+		<ApplicationTitle>Unfold</ApplicationTitle>
 
 		<!-- App Identifier -->
 		<ApplicationId>com.companyname.christmasbox</ApplicationId>
 
 		<!-- Versions -->
-		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-		<ApplicationVersion>1</ApplicationVersion>
+		<ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
+		<ApplicationVersion>2</ApplicationVersion>
 
 		<!-- Minimum Android version (API 21). BLE runtime permissions worden per versie afgehandeld. -->
 		<SupportedOSPlatformVersion>21.0</SupportedOSPlatformVersion>
@@ -35,20 +35,26 @@
 
 	<ItemGroup>
 		<!-- App Icon -->
-		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#123524" />
+		<MauiIcon Include="Resources\AppIcon\unfold_icon.svg" ForegroundFile="Resources\AppIcon\unfold_icon.svg" Color="#123524" />
 
 		<!-- Splash Screen -->
-		<MauiSplashScreen Include="Resources\AppIcon\appiconfg.svg" Color="#123524" BaseSize="256,256" />
+		<MauiSplashScreen Include="Resources\AppIcon\unfold_icon.svg" Color="#0B132B" BaseSize="256,256" />
 
 		<!-- Images -->
 		<MauiImage Include="Resources\Images\*" />
-		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
+		<MauiImage Include="Resources\AppIcon\unfold_icon.svg" Link="Resources\Images\unfold_welcome_logo.svg" BaseSize="256,256" />
+		<!-- Link gives numbered artwork filenames Android-safe resource names. -->
+		<MauiImage Include="Resources\Themes\**\*.png" Link="Resources\Images\theme_%(Filename)%(Extension)" Resize="False" />
+		<MauiImage Update="Resources\Images\christmas_background.jpg" Resize="True" BaseSize="300,185" />
+		<MauiImage Update="Resources\Images\birthday_background.jpg" Resize="True" BaseSize="300,185" />
 		
 		<!-- Custom Fonts -->
 		<MauiFont Include="Resources\Fonts\*" />
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
-		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+		<MauiAsset Include="Resources\Raw\**"
+		           Exclude="Resources\Raw\Avicii.mp4;Resources\Raw\Covid-19 Quarantine Party - The Last One.mp4"
+		           LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
 	</ItemGroup>
 
 	<ItemGroup>

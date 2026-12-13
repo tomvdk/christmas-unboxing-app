@@ -1,10 +1,122 @@
-# Christmas Unboxing Experience
+# Unfold
 
-De Android-app communiceert via Bluetooth Low Energy (BLE) met een ESP32-S3.
-Je kiest een cadeauvideo en schermrichting en activeert **Ready for boxing**.
+**Every gift has a story.**
+
+Unfold is een Android-app voor persoonlijke cadeau- en experience-onthullingen:
+verjaardagen, kerst en uitnodigingen. De app communiceert via Bluetooth Low Energy
+(BLE) met een ESP32-S3. Een zesstaps wizard helpt je de gelegenheid, sfeer, video,
+persoonlijke boodschap en het apparaat te kiezen.
 De app wacht op een zwart scherm en speelt de video af zodra de doos opent.
 De huidige [sketch_dec11a.ino](sketch_dec11a.ino) leest de Hall-sensor uit;
 de aparte testsketch hieronder simuleert OPEN-events zonder sensor.
+
+## Huidige functionaliteit
+
+- **Apparaat kiezen:** beschikbare Unfold-compatibele apparaten zoeken en een gekozen
+  apparaat expliciet bevestigen. De BLE-service bepaalt compatibiliteit, niet de naam.
+- **Video kiezen:** meegeleverde video's uit JSON of lokaal geïmporteerde MP4-bestanden.
+  De meegeleverde lijst is standaard leeg. Eigen video's kunnen worden hernoemd en verwijderd.
+- **Preview:** een kleine afspeelbare preview met bediening en geluid in de videostap,
+  zonder automatisch starten.
+- **Schermrichting:** kiezen tussen Staand en Liggend; de oorspronkelijke
+  beeldverhouding blijft behouden, met zwarte balken waar nodig.
+- **Klaar voor uitpakken:** een zwart fullscreen gereedscherm met drie bevestigingsbiepjes.
+  De schermhelderheid staat op de laagste stand en het scherm blijft aan zolang de app actief is.
+  OPEN start de gekozen video na 500 ms; CLOSE stopt de video en geeft opnieuw drie biepjes.
+- **Terug naar het menu:** tik tijdens unboxing op de video en vervolgens op het
+  kruisje rechtsboven. De video stopt en de gereedstand wordt verlaten.
+- **Experience Ending Screen:** na het natuurlijke video-einde vervaagt de video
+  in 500 ms naar een fullscreen afsluiting met het gekozen thema, titel en boodschap.
+  Het eindscherm blijft zichtbaar tot CLOSE; tik erop om het sluitkruis rechtsboven te tonen.
+- **Experience-thema:** categorie en variant kiezen, met afbeelding, titel en
+  beschrijving. Kleuren en achtergrond veranderen onmiddellijk; de keuze blijft
+  bewaard na een herstart. Thema-instellingen zijn tijdens import en gereedstand vergrendeld.
+- **Experience-wizard:** gelegenheid, sfeer, video, persoonlijke boodschap, apparaat
+  en samenvatting in zes opeenvolgende stappen. Vorige selecties blijven behouden
+  wanneer je teruggaat; video en verbinding worden gevalideerd voordat je verdergaat.
+- **Persoonlijke boodschap:** titel en tekst voor het eindscherm worden bewaard in
+  Preferences en blijven beschikbaar na een herstart.
+- **Welkom:** na het native Android-splashscreen toont Unfold bij iedere nieuwe
+  appstart een korte, geanimeerde introductie en opent daarna automatisch de wizard.
+
+## Projectindeling
+
+| Locatie | Functie |
+|---|---|
+| [Views](ChristmasBox/Views) | Welkomstscherm, hoofdscherm, preview, fullscreen video en apparaatselectie |
+| [ViewModels](ChristmasBox/ViewModels) | Wizardnavigatie, ervaringstoestand, apparaatkeuze, welkomstscherm en unboxing-flow |
+| [Services](ChristmasBox/Services) | BLE, videoregister, import, lokale opslag en thema-engine |
+| [Resources/Raw](ChristmasBox/Resources/Raw) | Verpakte video's en `Videos.json` |
+| [Resources/Themes](ChristmasBox/Resources/Themes) | Thema-afbeeldingen en vervaagde achtergronden per gelegenheid |
+| [Resources/Styles](ChristmasBox/Resources/Styles) | Actieve gedeelde kleuren en controlstijlen |
+| [Resources/AppIcon](ChristmasBox/Resources/AppIcon) | Unfold-pictogram voor app-icoon en splashscreen |
+| [ChristmasBox.Tests](ChristmasBox.Tests) | Gerichte tests voor BLE, opslag, playbackbediening, thema's en wizardnavigatie |
+| [sketch_dec11a.ino](sketch_dec11a.ino) | ESP32-S3-firmware met Hall-sensor en BLE-notificaties |
+
+## Welkomstintro
+
+Bij een nieuwe appstart volgt na het native Android-splashscreen de
+[WelcomePage](ChristmasBox/Views/WelcomePage.xaml). Het Unfold-logo verschijnt
+met een zachte fade-in en subtiele gouden gloed; daarna vervagen de naam en
+tagline achtereenvolgens in beeld. Na een korte pauze vervaagt het welkomsscherm
+en navigeert Shell rechtstreeks naar de experience-wizard. De introductie wordt
+binnen dezelfde appstart niet opnieuw afgespeeld.
+
+De animaties en navigatie staan in
+[WelcomePage.xaml.cs](ChristmasBox/Views/WelcomePage.xaml.cs); de merknaam en
+tagline komen uit [WelcomeViewModel](ChristmasBox/ViewModels/WelcomeViewModel.cs).
+De naam gebruikt Outfit Medium en de tagline Outfit Light; beide lettertypen zijn
+lokaal meegeleverd. Hun licentie staat in [Outfit-OFL.txt](ChristmasBox/Resources/Raw/Licenses/Outfit-OFL.txt).
+De introductie duurt bij de huidige instellingen ongeveer 3,7 seconden: logo en
+titel faden rustig in, de tagline wordt van links naar rechts onthuld en de pagina
+vervaagt daarna naar de wizard. Tik ergens op de welkomstpagina om de animatie
+over te slaan en direct naar de wizard te gaan.
+De app gebruikt hetzelfde Unfold-pictogram als het launcher-icon. Het native
+splashscreen gebruikt dezelfde diepe nachtblauwe achtergrond als de introductie,
+voor een rustige overgang. BLE en unboxing-flow blijven ongewijzigd.
+Het hoofdscherm wordt direct getoond na de Shell-navigatie; het laden van de
+videocatalogus en het voorbereiden van de preview lopen daarna door.
+
+## Experience-wizard
+
+De [MainPage](ChristmasBox/Views/MainPage.xaml) gebruikt
+[ExperienceWizardViewModel](ChristmasBox/ViewModels/ExperienceWizardViewModel.cs)
+om de setup stap voor stap te begeleiden:
+
+1. **Gelegenheid:** Kerst, Verjaardag of Uitnodiging. Elke kaart toont de afbeelding van de eerste geregistreerde variant van die categorie.
+2. **Sfeer:** kies een variant aan de hand van de thema-afbeelding; de achtergrond, kleuren, titel en beschrijving volgen direct het gekozen thema.
+3. **Video:** kies een meegeleverde of geïmporteerde video, bekijk het voorbeeld en stel Staand of Liggend in.
+   Importeren, hernoemen en verwijderen blijven beschikbaar.
+4. **Persoonlijke boodschap:** pas de titel en boodschap van het eindscherm aan. Waarden worden in Preferences bewaard.
+5. **Apparaat:** bekijk de verbindingsstatus en open de bestaande apparaatselectie.
+6. **Samenvatting:** controleer gelegenheid, sfeer, video, boodschap en apparaat en activeer
+   **KLAAR VOOR UITPAKKEN** wanneer de video voorbereid is en het apparaat verbonden is.
+   De knop blijft onderaan zichtbaar terwijl je door de samenvatting scrolt.
+   De voorbeeldkaart toont de afsluittekst over het thema-artwork in een kader
+   met de beeldverhouding van het scherm in de gekozen Portrait/Landscape-stand.
+   Naast het kader kan daardoor ruimte zichtbaar zijn. Tik erop voor een
+   fullscreen preview; Unfold gebruikt daar dezelfde oriëntatie. Sluit de preview
+   met het kruisje rechtsboven. Na een landscape-preview verschijnt de wizard in
+   portrait, ook als je de telefoon nog horizontaal houdt. Zodra je de telefoon
+   rechtop draait, wordt de eerdere Android-oriëntatie-instelling hersteld.
+
+De wizard voorkomt doorgaan zonder een video of verbinding. Teruggaan verandert
+geen eerder gekozen waarden. Veeg naar links voor de volgende stap of naar rechts
+voor de vorige; dezelfde voorwaarden gelden als voor de navigatieknoppen. Veeg
+buiten de invoervelden, keuzelijsten en videobediening om die normaal te gebruiken.
+De navigatieknoppen hebben gelijke breedte; op de eerste stap blijft links
+een lege plaats voor de terugknop. **Terug** heeft een transparante achtergrond
+met een accentkleurige rand; **Volgende** en **Samenvatting** gebruiken de
+accentkleur wanneer ze beschikbaar zijn. Een uitgeschakelde primaire knop krijgt
+een gedempte stijl zonder schaduw. Op lichte achtergronden kan de transparante
+terugknop minder contrast hebben.
+Bij een geldige veeg schuift de inhoud naar de volgende of vorige stap.
+De kaarten voor gelegenheid en sfeer verschijnen bij het openen van de stap na elkaar.
+De Android-terugknop sluit eerst een open voorbeeld of de gereedstand en gaat
+anders naar de vorige wizardstap. Op de eerste stap blijft de wizard open.
+`WizardStep` en de wizard-viewmodel beheren alleen
+de setupnavigatie; `MainViewModel` blijft eigenaar van BLE-events, videoafspelen,
+Ready for Boxing en het eindscherm.
 
 ## Hardware
 
@@ -172,7 +284,7 @@ alleen in deze README; bewaar hem desgewenst ook als sketch in Arduino IDE.
 
 Zowel deze testsketch als [sketch_dec11a.ino](sketch_dec11a.ino) starten
 BLE-advertising opnieuw bij een disconnect. Zo wordt de ESP32 opnieuw vindbaar
-wanneer je de app sluit en later opnieuw op **Verbinden** tikt. Upload de
+wanneer je de app sluit en later opnieuw via **Kies apparaat** verbindt. Upload de
 gewijzigde sketch opnieuw naar de ESP32; een app-update alleen wijzigt de
 firmware niet. Test verbinden → app volledig sluiten → opnieuw openen →
 verbinden, zonder de ESP32 te resetten.
@@ -220,45 +332,93 @@ Bij een andere SDK-locatie gebruik je `platform-tools\adb.exe` uit die SDK.
 Na installatie mag de telefoon van USB los; de ESP32 moet wel stroom blijven
 krijgen, bijvoorbeeld via USB of een powerbank.
 
-## 4. BLE-test uitvoeren
+## 4. App gebruiken en BLE testen
 
 1. Laat de ESP32 met de testfirmware aanstaan. Schakel Bluetooth op de telefoon
-   in en open de ChristmasBox-app.
-2. Kies in **Video voor dit cadeau** de gewenste video en in de dropdown
-   **Afspelen in** voor **Portrait** (staand) of **Landscape** (liggend).
-3. Tik op **Verbinden** en accepteer de gevraagde Bluetooth-permissies.
-4. Tik na een succesvolle verbinding op **Ready for boxing**. Het scherm wordt
+   in en open de Unfold-app.
+2. Doorloop de wizard: kies de gelegenheid en sfeer, selecteer een video en stel
+   de gewenste schermrichting in. De preview start niet automatisch en speelt
+   met geluid; het mediavolume van de telefoon bepaalt de luidheid.
+3. Voeg desgewenst een persoonlijke titel en boodschap toe. Deze verschijnen
+   op het Experience Ending Screen en worden op het toestel bewaard.
+4. Tik in de apparaatstap op **Kies apparaat** en accepteer de gevraagde Bluetooth-permissies.
+   De app zoekt maximaal 15 seconden naar apparaten die onze service-UUID
+   adverteren. Selecteer een apparaat en bevestig met **Verbinden**.
+5. Controleer de samenvatting en tik op **KLAAR VOOR UITPAKKEN** na een
+   succesvolle verbinding. Het scherm wordt
    zwart en fullscreen en de gsm geeft drie korte bevestigingsbiepjes;
    bij het openen van de doos start de gekozen video.
    Tik op het zwarte scherm om de gereedmodus te verlaten.
+6. Tijdens unboxing kun je op de video tikken om het kruisje rechtsboven te tonen.
+   Tik daarop om terug te keren naar het menu. De verbinding, geselecteerde video
+   en schermrichting blijven behouden; activeer opnieuw **KLAAR VOOR UITPAKKEN**
+   voor een volgende unboxing.
 
 **Over de lucht:** de ESP32 stuurt BLE-notificaties met byte `1`; de app op de
 telefoon vertaalt die naar videomodus. Er wordt hierbij geen nieuwe firmware
 of app geïnstalleerd.
 
+### Apparaatkeuze en herverbinden
+
+De app selecteert niet langer automatisch het eerste apparaat met de naam
+`ChristmasBox`. [DeviceSelectionPage](ChristmasBox/Views/DeviceSelectionPage.xaml)
+toont compatibele BLE-advertenties met naam, apparaat-ID en indicatieve
+signaalsterkte. Apparaten met dezelfde naam blijven afzonderlijk selecteerbaar.
+Een naamloos apparaat krijgt een naam op basis van zijn korte ID.
+
+- De service-UUID herkent het protocol, niet het chiptype of de betrouwbaarheid.
+  Iedere ESP32 met onze BLE-firmware kan worden gekozen, ongeacht de apparaatnaam.
+- Ook bij één resultaat moet je selecteren en op **Verbinden** tikken.
+- **Stop zoeken**, **Opnieuw zoeken** en **Annuleren** laten je de flow zelf sturen.
+- Pas na controle van de service, characteristic en notificaties toont de app
+  **Verbonden**. Een incompatibel of onbereikbaar apparaat geeft een foutmelding.
+- **Ander apparaat kiezen** maakt wisselen mogelijk buiten de gereedstand.
+  Bij bevestigen van een ander apparaat wordt de huidige verbinding verbroken.
+- Bij verbindingsverlies stopt de video of geplande start en verlaat de app
+  de gereedstand. Kies opnieuw een apparaat; er wordt nooit automatisch met
+  een andere doos verbonden.
+- Zoeken en verbinden worden geannuleerd bij sluiten van het selectiescherm
+  of achtergrondmodus. De verbindingsstatus wordt bij terugkeer gesynchroniseerd.
+
+Koppelen via de Bluetooth-instellingen van Android is voor deze BLE-flow
+niet nodig. Er wordt in deze versie geen gekozen apparaat permanent onthouden.
+
 ### Definitief BLE-protocol en videoweergave
 
-- `1 = BOX_OPENED`: als **Ready for boxing** actief is, verdwijnt alle status-UI
+- `1 = BOX_OPENED`: als **KLAAR VOOR UITPAKKEN** actief is, verdwijnt alle status-UI
   en start de gekozen video na 500 ms vanaf positie 0, met geluid en zonder
-  playback controls. Tijdens de wachttijd blijft het scherm zwart.
+  playback controls. Tijdens de wachttijd blijft het scherm zwart. De app zet de
+  schermhelderheid voor deze opening op 80%. Bij sluiten van de doos gaat de
+  helderheid opnieuw naar de laagste stand; bij verlaten van de gereedstand wordt
+  de vorige vensterinstelling hersteld. De systeeminstelling blijft behouden.
 - CLOSE of het verlaten van de gereedstand tijdens die 500 ms annuleert
   de geplande start; een volgende OPEN krijgt opnieuw de volledige wachttijd.
 - Herhaalde OPEN-notificaties tijdens dezelfde opening starten de video niet opnieuw.
 - `2 = BOX_CLOSED`: de speler stopt en reset naar positie 0. De app keert terug
   naar het zwarte gereedscherm, klaar voor de volgende opening. De gsm geeft
   drie korte biepjes van 150 ms, met 300 ms stilte ertussen, ook bij opnieuw
-  sluiten. Hetzelfde signaal klinkt bij **Ready for boxing**. De tonen gebruiken
+  sluiten. Hetzelfde signaal klinkt bij **KLAAR VOOR UITPAKKEN**. De tonen gebruiken
   de maximale toonsterkte; het mediavolume van de gsm bepaalt de hoorbare luidheid.
 - Een nieuw bevestigingssignaal vervangt een lopende biepjesreeks. De reeks
   stopt ook bij de start van de video, verlaten van de gereedstand of achtergrondmodus.
 - Na de volgende CLOSE → OPEN begint de video opnieuw bij 0.
-- Aan het natuurlijke video-einde blijft de videomodus actief tot CLOSE,
-  zonder automatisch herhalen; het scherm wordt dan niet langer wakker gehouden.
+- Aan het natuurlijke video-einde vervaagt de video in 500 ms naar het thema-eindscherm.
+  Er wordt niet automatisch herhaald. Fullscreen, schermrichting en wakker houden
+  blijven actief tot CLOSE; CLOSE verbergt ook het eindscherm en reset de speler.
+- Tik tijdens de fullscreen video op het beeld om rechtsboven een kruisje
+  te tonen. Tik op het kruisje om de video te stoppen en terug te keren naar
+  het menu. De gereedstand wordt uitgeschakeld; apparaat, video en schermrichting
+  blijven behouden. Bij iedere nieuwe opening begint het kruisje verborgen.
 - Bij verlaten van het scherm of achtergrondmodus stopt de video. Een
   afspeelfout wordt gelogd en zichtbaar gemaakt op het statusscherm.
 
-De videokeuzelijst komt uit [Videos.json](ChristmasBox/Resources/Raw/Videos.json).
-Om een video toe te voegen, plaats je het `.mp4`-bestand in
+### Meegeleverde en eigen video's
+
+De meegeleverde videokeuzelijst komt uit [Videos.json](ChristmasBox/Resources/Raw/Videos.json).
+Deze lijst is standaard leeg: voeg een eigen video toe in de app of bereid als
+ontwikkelaar een meegeleverde video voor. De lokale bestanden `Avicii.mp4` en
+`Covid-19 Quarantine Party - The Last One.mp4` worden niet verpakt.
+Om als ontwikkelaar een video toe te voegen, plaats je het `.mp4`-bestand in
 `ChristmasBox/Resources/Raw` en voeg je een invoer toe met een zichtbare `name`
 en de exacte `fileName` aan de JSON-array toe, bijvoorbeeld:
 
@@ -272,37 +432,265 @@ en de exacte `fileName` aan de JSON-array toe, bijvoorbeeld:
 De `name` verschijnt in de dropdown; namen en bestandsnamen moeten uniek zijn.
 Bouw en installeer de app opnieuw na wijzigingen aan de video's of de JSON.
 
+Gebruikers kunnen zonder nieuwe app-installatie een eigen video toevoegen:
+
+1. Tik op **Eigen video toevoegen** buiten de gereedstand.
+2. Kies een MP4-bestand via de Android-bestandskiezer.
+3. Geef een unieke weergavenaam en bevestig **Importeren**.
+4. De app kopieert de video en toont voortgang. Daarna controleert Android
+   of het bestand als video kan worden voorbereid, met geldige afmetingen en duur.
+5. Pas na succesvolle import verschijnt de video in de lijst en wordt hij geselecteerd.
+
+De video wordt **lokaal geïmporteerd, niet naar internet geüpload**. De originele
+video blijft onaangeroerd. MP4 met H.264-video en AAC-audio is aanbevolen;
+de extensie alleen garandeert geen ondersteuning op iedere telefoon.
+
+Eigen video's krijgen unieke interne bestandsnamen en een apart register in
+`AppDataDirectory/imported-videos/videos.json`; de verpakte JSON wordt niet gewijzigd.
+Ze blijven behouden na app-herstart. Verwijderen van de app of wissen van appgegevens
+verwijdert ook deze lokale kopieën.
+
+- Tijdens kopiëren of controleren kun je **Import annuleren** gebruiken.
+- De app controleert beschikbare ruimte en houdt 10 MiB vrije ruimte als reserve.
+  Een mislukte of geannuleerde import laat geen videokopie of lijstitem achter.
+- **Hernoemen** en **Verwijderen** zijn alleen beschikbaar voor een geselecteerde
+  eigen video. Verwijderen vraagt bevestiging en verwijdert niet het bronbestand.
+- Een onleesbaar lokaal register wordt als fout gemeld en niet stilzwijgend vervangen.
+  De app herstelt onderbroken lokale import-/verwijderoperaties bij het laden.
+- Importeren, hernoemen en verwijderen zijn geblokkeerd tijdens de gereedstand
+  of een andere lopende gebruikersactie.
+
 Video's en de JSON worden als `MauiAsset` verpakt. De gekozen video wordt vóór
-**Ready for boxing** naar de app-opslag gekopieerd, omdat
+**KLAAR VOOR UITPAKKEN** naar de app-opslag gekopieerd (eigen video's staan daar al), omdat
 `MediaSource.FromFile` een fysiek bestandspad nodig heeft.
 De bron blijft geladen tussen openingen; Android `MediaElement.Stop()` voert
 intern ook `SeekTo(0)` uit. Hierdoor is geen asynchrone seek nodig die een
 volgend CLOSE/OPEN-event zou kunnen inhalen.
 
-[BluetoothService](ChristmasBox/Services/BluetoothService.cs) publiceert uitsluitend
-protocol-events. [MainViewModel](ChristmasBox/ViewModels/MainViewModel.cs) verwerkt
+### Preview, geluid en fullscreen bediening
+
+De preview in de videostap is 200 hoogte-eenheden hoog, verschijnt nadat de video
+is voorbereid en gebruikt dezelfde video als de unboxing-speler. Beide spelers
+gebruiken `AspectFit`, zodat het beeld niet wordt uitgerekt of bijgesneden.
+
+De `PreviewTemplate` en fullscreen `VideoTemplate` worden in
+[MainPage.xaml.cs](ChristmasBox/Views/MainPage.xaml.cs) gemaakt met een
+C#-object-initializer: `AndroidViewType` is een `init`-property die de huidige
+XAML source generator niet kan instellen. Beide gebruiken op Android een
+`TextureView`, zodat het videovoorbeeld met de scrollbare wizard meebeweegt.
+
+| Instelling | `PreviewTemplate` | `VideoTemplate` (unboxing) |
+|---|---|---|
+| `ShouldAutoPlay` | `False` | `False`; starten gebeurt via het OPEN-event |
+| `ShouldShowPlaybackControls` | `True` | `False` |
+| `ShouldMute` | `False` (met geluid) | `False` (met geluid) |
+| `ShouldLoopPlayback` | `False` | `False` |
+
+De labeltekst is **Videovoorbeeld** en de preview-instelling staat op
+`ShouldMute = false`. Om alleen de preview te dempen, wijzig je die instelling
+in `PreviewTemplate` naar `true`.
+
+De preview wordt gestopt en zijn bron wordt vrijgegeven zodra de gereedstand
+of unboxing start. Bij terugkeer naar de videostap wordt hij opnieuw geladen,
+zonder automatisch afspelen. Wisselen van video vervangt ook de preview.
+
+De fullscreen speler toont geen standaard afspeelbediening. Een tik op het
+beeld onthult de sluitknop rechtsboven tijdens playback of de fade-overgang.
+Sluiten stopt de speler, verlaat de gereedstand en herstelt de normale
+schermrotatie en systeembalken. De sluitknop is bij de volgende opening weer verborgen.
+Op het eindscherm blijft het sluitkruis verborgen totdat je op het scherm tikt;
+CLOSE blijft altijd beschikbaar via de doos.
+
+### Experience Ending Screen
+
+In stap **Persoonlijke boodschap** van de wizard kun je de titel en boodschap
+aanpassen. Zonder eigen tekst gebruikt Unfold de standaard van de themacategorie:
+
+| Categorie | Titel | Boodschap |
+|---|---|---|
+| Kerst | Vrolijk kerstfeest | Ik wens je warme momenten en mooie herinneringen. |
+| Verjaardag | Gefeliciteerd | Geniet van je bijzondere dag en vier elk moment. |
+| Uitnodiging | Je bent uitgenodigd | We kijken ernaar uit je te verwelkomen. |
+
+Standaardteksten volgen een categoriewissel; zelf geschreven tekst blijft behouden.
+Een leeg veld gebruikt de standaard bij **KLAAR VOOR UITPAKKEN**. Beide velden worden
+afzonderlijk in Preferences opgeslagen en na een herstart hersteld. Eerder opgeslagen
+teksten blijven behouden, ook wanneer ze nog in het Engels zijn.
+Bij **KLAAR VOOR UITPAKKEN** maakt [ThemeManager](ChristmasBox/Services/ThemeManager.cs)
+een [ExperienceDefinition](ChristmasBox/Models/ExperienceDefinition.cs) met de
+videonaam, themadefinitie en uiteindelijke teksten. De instellingen blijven
+vergrendeld gedurende de hele opening, inclusief het eindscherm.
+
+De toestandsmachine in [MainViewModel](ChristmasBox/ViewModels/MainViewModel.cs):
+
+```text
+Ready (Waiting + IsReadyForBoxing)
+  -> OPEN -> Starting (500 ms) -> Playing
+  -> natuurlijk MediaEnded -> FadingToEnding (500 ms) -> ShowingEnding
+  -> CLOSE -> Ready
+```
+
+[EndingScreenView](ChristmasBox/Views/EndingScreenView.xaml) gebruikt de gedeelde
+`ThemeBackgroundImage`, `OverlayColor`, `TextPrimaryColor`, `TextSecondaryColor`
+en `AccentColor`. Artwork vult de achtergrond; een donkere overlay en ruime,
+gecentreerde typografie tonen de thematitel en afsluittekst. Er is geen bediening
+nodig om de ervaring te bekijken; tik op het scherm om het sluitkruis rechtsboven
+te tonen en terug te keren naar de wizard. Bij uitzonderlijk lange teksten is scrollen mogelijk.
+De gekozen afspeelrichting bepaalt de uitsnede op het eindscherm en in de preview:
+in portrait begint de achtergrond links; in landscape blijft de uitsnede gecentreerd.
+De afbeeldingsuitsnede wordt berekend op basis van de werkelijke artworkafmetingen.
+
+Het eindscherm wordt tijdens de fade achter de laatste videoframe geplaatst.
+[MainPage](ChristmasBox/Views/MainPage.xaml.cs) vervaagt de video met
+`FadeToAsync` en gebruikt alleen voor de fullscreen speler Android `TextureView`,
+omdat de standaard `SurfaceView` geen betrouwbare transparantie ondersteunt.
+Decoder, bronselectie, geluid en `AspectFit` blijven verder ongewijzigd.
+
+Alleen het natuurlijke einde van de actieve fullscreen speler start deze overgang.
+Het einde van een preview doet dat niet. CLOSE, de sluitknop, een afspeelfout,
+achtergrondmodus of verlaten van de pagina annuleren een eventuele fade. Een
+versienummer per opening voorkomt dat een oude fade later een nieuw eindscherm
+activeert. Herhaalde OPEN-events tijdens fade of eindscherm worden genegeerd.
+Het eindscherm blijft fullscreen en houdt het scherm wakker tot CLOSE. Na CLOSE
+stopt en reset de speler naar 0, verschijnen het zwarte gereedscherm en de bestaande
+drie biepjes. Bij fouten of verlaten van de gereedstand verschijnt het menu in
+plaats van een eindscherm.
+
+[BluetoothService](ChristmasBox/Services/BluetoothService.cs) beheert discovery,
+verbinden en protocol-events. [MainViewModel](ChristmasBox/ViewModels/MainViewModel.cs) verwerkt
 die op de main thread en beheert de toestand.
 [MainPage](ChristmasBox/Views/MainPage.xaml.cs) bestuurt de `MediaElement`.
 [MainActivity](ChristmasBox/Platforms/Android/MainActivity.cs) verbergt tijdens
 videomodus de Android-systeembalken en gebruikt `WindowManagerFlags.KeepScreenOn`.
-De navigatiebalk is verborgen. Vanaf **Ready for boxing** wordt de gekozen
+De navigatiebalk is verborgen. Vanaf **KLAAR VOOR UITPAKKEN** wordt de gekozen
 schermrichting vastgezet, ook tussen openingen. Bij verlaten van de gereedstand
 wordt de oorspronkelijke schermoriëntatie hersteld. De video gebruikt
 `AspectFit`: de oorspronkelijke beeldverhouding blijft behouden, zonder
 vervorming of bijsnijden, met zwarte balken waar nodig.
 
-Het app-pictogram en splashscreen gebruiken dezelfde
-[kerstmuts](ChristmasBox/Resources/AppIcon/appiconfg.svg) op een donkergroene
-achtergrond (`#123524`). Na een wijziging moet je de app opnieuw installeren.
+Het app-pictogram en splashscreen gebruiken hetzelfde
+[Unfold-pictogram](ChristmasBox/Resources/AppIcon/unfold_icon.svg). Het app-pictogram
+heeft een donkergroene achtergrond (`#123524`); het native splashscreen gebruikt
+nachtblauw (`#0B132B`). Na een wijziging moet je de app opnieuw installeren.
 Blijft de launcher het oude pictogram tonen, herstart dan de telefoon.
 
 NuGet: `CommunityToolkit.Maui` 14.0.1, `CommunityToolkit.Maui.MediaElement` 8.0.1,
-en de bestaande `CommunityToolkit.Mvvm` 8.4.2. De echte properties heten
-`ShouldAutoPlay` en `ShouldShowPlaybackControls`; beide staan op `False`.
+en de bestaande `CommunityToolkit.Mvvm` 8.4.2.
 Achtergrondweergave en een media-foreground-service zijn niet ingeschakeld.
 De bestaande minimumversie API 21 blijft behouden. Op Android 5–7 blijft BLE
-beschikbaar, maar OPEN toont **Video vereist Android 8.0 of hoger.**
-De MediaElement-handler en de speler worden alleen vanaf API 26 aangemaakt.
+beschikbaar, maar preview en unboxing-video vereisen Android 8.0 of hoger.
+De MediaElement-handler en spelers worden alleen vanaf API 26 aangemaakt.
+
+### Experience Theme-engine
+
+In de wizard kies je eerst de gelegenheid en daarna de variant. Thema-afbeeldingen,
+titel en beschrijving staan op de keuzeopties. De achtergrond en controlkleuren
+veranderen direct, zonder een video te starten of BLE opnieuw te verbinden.
+In de eerste twee stappen staat een afzonderlijk met een Gaussische vervaging van
+25 bronpixels bewerkte versie van de thema-afbeelding achter een zwarte laag
+(70% dekking). De kaarten behouden het originele artwork met een zwarte laag
+van 45% en een subtiele schaduw. In de overige stappen houdt een themakleurige
+laag (55% dekking) het artwork zichtbaar. Tekst en bediening
+staan op donkere, deels transparante panelen (`MenuSurfaceColor`, 82% dekking),
+zodat de achtergrond ook achter de panelen zichtbaar blijft zonder de tekst te dimmen.
+De achtergrond vult het scherm met `AspectFill`: in portrait wordt het artwork
+links uitgelijnd, in landscape gecentreerd. De randen kunnen worden bijgesneden.
+Bij een categorie zonder de huidige variant kiest Unfold de eerste beschikbare
+variant. Een gedeelde variant zoals Luxury blijft behouden.
+
+[Resources/Themes](ChristmasBox/Resources/Themes) bevat de negen geregistreerde PNG-afbeeldingen:
+
+| Gelegenheid | Map | Bestanden |
+|---|---|---|
+| Birthday | [Birthday](ChristmasBox/Resources/Themes/Birthday) | `01_birthday_celebration.png`, `02_birthday_party.png`, `03_birthday_luxury.png` |
+| Christmas | [Christmas](ChristmasBox/Resources/Themes/Christmas) | `01_christmas_cozy.png`, `02_christmas_magic.png`, `03_christmas_luxury.png` |
+| Invitation | [Invitation](ChristmasBox/Resources/Themes/Invitation) | `01_invitation_concert.png`, `02_invitation_gala.png`, `03_invitation_premium.png` |
+
+Het bestaande Invitation Luxury-artwork (een theaterzaal) is hergebruikt als
+Concert. De andere afbeeldingen zijn alleen waar nodig hernoemd; er is geen nieuw artwork gegenereerd.
+[ChristmasBox.csproj](ChristmasBox/ChristmasBox.csproj) registreert de PNG's met
+`MauiImage` en een `Link`-alias: bijvoorbeeld
+`theme_01_birthday_celebration.png`. Zo blijven de gevraagde genummerde
+bronbestanden bestaan, terwijl Android-resourcenamen met een letter beginnen.
+
+Voor elk thema staat in [Blurred](ChristmasBox/Resources/Themes/Blurred) een
+afzonderlijke achtergrond met dezelfde naam en het achtervoegsel `_blurred`.
+Voeg bij een nieuw thema ook zo'n bestand toe; de originele afbeelding blijft
+voor de kaarten behouden. De huidige achtergronden zijn gemaakt met FFmpeg
+en een Gaussische vervaging van 25 pixels op de bronafbeelding, bijvoorbeeld:
+
+```powershell
+ffmpeg -i .\ChristmasBox\Resources\Themes\Christmas\01_christmas_cozy.png -vf "gblur=sigma=25:steps=6" -frames:v 1 -update 1 .\ChristmasBox\Resources\Themes\Blurred\Christmas\01_christmas_cozy_blurred.png
+```
+
+FFmpeg is alleen nodig om deze bestanden te maken, niet om de app te gebruiken.
+De zichtbare vervaging schaalt mee wanneer de achtergrond wordt vergroot.
+
+De architectuur:
+
+- [ThemeCategory](ChristmasBox/Models/ThemeCategory.cs) bevat ook Wedding, Travel,
+  Graduation, Sports en BabyShower. Deze verschijnen pas in de UI zodra er
+  definities en assets voor zijn geregistreerd.
+- [ThemeVariant](ChristmasBox/Models/ThemeVariant.cs) bevat de varianten.
+- [IThemeDefinition](ChristmasBox/Models/IThemeDefinition.cs) en
+  [ThemeDefinition](ChristmasBox/Models/ThemeDefinition.cs) beschrijven de
+  categorie, variant, titel, beschrijving, afbeelding en zeven paletkleuren.
+- [ThemeRegistry](ChristmasBox/Services/ThemeRegistry.cs) is de bron voor de negen
+  geldige combinaties en de opgegeven kleurpaletten. Nieuwe thema's voeg je hier toe.
+- [ThemeManager](ChristmasBox/Services/ThemeManager.cs) is een singleton. Het
+  materialiseert het gekozen palet als een ResourceDictionary met
+  `PrimaryColor`, `SecondaryColor`, `AccentColor`, `HighlightColor`,
+  `TextPrimaryColor`, `TextSecondaryColor`, `OverlayColor`, `MenuSurfaceColor`,
+  `ThemeBackgroundImage` en `ThemeBlurredBackgroundImage`. De paneelkleur wordt
+  afgeleid van `OverlayColor`; de naam van de vervaagde achtergrond wordt afgeleid
+  van de oorspronkelijke bestandsnaam.
+  Het werkt dezelfde dictionary bij in plaats van dictionaries op te stapelen.
+  De definitie blijft de enige bron voor paletten; afzonderlijke XAML-paletten
+  zouden deze gegevens onnodig dupliceren.
+- [App.xaml](ChristmasBox/App.xaml) laadt gedeelde resources; de
+  [App-constructor](ChristmasBox/App.xaml.cs) koppelt het herstelde thema vóór
+  het eerste scherm. [Styles.xaml](ChristmasBox/Resources/Styles/Styles.xaml) en
+  [MainPage.xaml](ChristmasBox/Views/MainPage.xaml) gebruiken `DynamicResource`.
+  Ook het apparaatselectiescherm volgt het experience-thema.
+- [ExperienceColors.xaml](ChristmasBox/Resources/Styles/ExperienceColors.xaml)
+  bevat vaste semantische kleuren voor playback, transparantie, de sluitknop
+  en verbindingsstatus. Sommige views leggen daarnaast specifieke
+  weergavekleuren en overlays vast.
+
+De keuze wordt opgeslagen in MAUI `Preferences` onder `unfold.experienceTheme`,
+met een stabiele ID zoals `Birthday.Party`. Zonder bestaande keuze is
+**Kerst - Gezellig** de compatibele standaard. Een niet meer beschikbare opgeslagen
+ID wordt met een waarschuwing in de logging vervangen door deze standaard.
+Onbekende categorie/variant-combinaties worden geweigerd, niet stilzwijgend toegepast.
+
+De bestaande video-dropdown, import, preview met geluid en unboxing-cyclus
+blijven behouden. Theme-selectors zijn net als de andere instellingen uitgeschakeld
+tijdens een actie of gereedstand. Ready for boxing en fullscreen playback blijven
+altijd zwart, onafhankelijk van het experience- of systeemthema.
+
+### Migratie van ChristmasBox naar Unfold
+
+1. Installeer Unfold als **update**, met dezelfde signing key. De zichtbare appnaam
+   en schermtitels zijn Unfold; de versie is 1.1 met Android-versioncode 2.
+   Voor volgende releases moet de versioncode hoger zijn dan die van de geïnstalleerde versie.
+2. De Android-app-ID blijft `com.companyname.christmasbox`. Wijzig die niet:
+   Android zou dan een andere app installeren met een nieuwe datasandbox.
+   Verwijder de oude installatie niet en wis de appgegevens niet.
+3. De interne namespace, projectnaam en mappen blijven `ChristmasBox`. Dat zijn
+   geen gebruikersbranding; een brede technische rename is niet nodig voor de migratie.
+4. De lokale catalogus en mappen `imported-videos` en `packaged-videos` blijven
+   ongewijzigd. Een in-place update behoudt eigen video's; er is geen bestandscopy-migratie nodig.
+5. De firmware mag nog steeds `ChristmasBox` adverteren. De service-UUID,
+   characteristic-UUID en bytes `1 = OPEN`, `2 = CLOSE` zijn ongewijzigd.
+   Een hardware-advertisingnaam kan daardoor nog zichtbaar zijn in de apparatenlijst.
+6. De nieuwe themakeuze gebruikt een nieuwe Preferences-key, zonder andere
+   appgegevens te veranderen. Het app-pictogram en splashscreen gebruiken het
+   Unfold-artwork. De Android-icoonverwijzingen zijn `@mipmap/unfold_icon` en
+   `@mipmap/unfold_icon_round`, passend bij het geregistreerde SVG-bestand.
+
+Controleer een upgrade op een echte telefoon met een reeds geïmporteerde video:
+installeer de update, controleer de catalogus, kies een thema, herstart de app en
+test dezelfde ESP32 en OPEN/CLOSE-cyclus.
 
 Controleer op een echte telefoon: CLOSE → OPEN → herhaalde OPEN → CLOSE →
 OPEN, inclusief een snelle OPEN/CLOSE tijdens het voorbereiden van de video.
@@ -313,14 +701,70 @@ terugkomt wanneer je op het zwarte gereedscherm tikt.
 Controleer positie 0 bij iedere nieuwe opening, onmiddellijk stoppen, geluid,
 fullscreen en geen dimmen tijdens playback. Na CLOSE blijven de systeembalken
 verborgen in de gereedstand; ze keren terug bij verlaten van die stand.
-Controleer de drie biepjes bij **Ready for boxing** en bij iedere sluiting.
+Controleer de drie biepjes bij **KLAAR VOOR UITPAKKEN** en bij iedere sluiting.
+Controleer de kleine preview met geluid, wisselen van video en het stoppen van de preview
+bij **KLAAR VOOR UITPAKKEN**. Test fullscreen tik → kruisje → menu tijdens playback
+en tijdens de fade; hierbij mag geen eindscherm verschijnen.
+Laat een video natuurlijk eindigen en controleer de fade en het eindscherm.
+Controleer dat het sluitkruis eerst verborgen is, verschijnt na een tik en
+de wizard opent wanneer je erop tikt.
+Sluit vervolgens de doos: het eindscherm moet verdwijnen en de volgende OPEN
+moet opnieuw bij videopositie 0 beginnen.
 De tijdelijke testsketch hierboven verstuurt alleen OPEN en test dus geen CLOSE.
+
+### Automatische tests en hardwarecontrole
+
+Voer vanuit de repositorymap de gerichte xUnit-tests uit:
+
+```powershell
+dotnet test .\ChristmasBox.Tests\ChristmasBox.Tests.csproj
+dotnet build .\ChristmasBox\ChristmasBox.csproj -f net10.0-android
+```
+
+De tests linken de platformonafhankelijke opslagcode, BLE-service en hoofd-ViewModel, met
+een gemockte BLE-adapter. Ze controleren onder andere expliciete apparaatkeuze,
+compatibiliteit, annulering, herverbinden, importpersistentie, rollback bij fouten
+en terugkeer naar het menu via de sluitknop. De thematests controleren de actieve
+ResourceDictionary, behoud van andere resources, herstel van Preferences,
+ongeldige combinaties, verpakte artworkbestanden en categorie/variant-wissels
+zonder wijziging van de cadeauconfiguratie. Wizardtests controleren de vereiste
+video- en apparaatstappen, terugnavigatie, themawijziging en opslag van de persoonlijke boodschap.
+Playbacktests controleren daarnaast het natuurlijke einde, CLOSE tijdens playback,
+fade en eindscherm, oude fade-completions na een nieuwe opening, afspeelfouten,
+verlaten van de gereedstand en thema-afgeleide of persoonlijke afsluitteksten.
+Ze vervangen geen hardwaretest van BLE, de bestandskiezer, native tikbediening
+of de Android-videodecoder.
+
+Controleer aanvullend op een echte telefoon:
+
+- Twee ESP32's tegelijk, ook met dezelfde naam: alleen het bevestigde apparaat verbindt.
+- Geen resultaten, geweigerde permissies en ESP32 uitschakelen tijdens verbinden.
+- App sluiten/heropenen en herstel na verbindingsverlies.
+- Eigen MP4 importeren, hernoemen, herstarten en verwijderen.
+- Import annuleren en een onbruikbare video kiezen.
+- Controleer dat de meegeleverde video's en het oorspronkelijke importbestand behouden blijven.
+- Test alle negen thema's, leesbaarheid en scrollen in Portrait en Landscape.
+- Herstart na een themakeuze en controleer dat die keuze is hersteld.
+- Doorloop alle zes wizardstappen; controleer dat Volgende zonder video of apparaatverbinding geblokkeerd is.
+- Ga terug naar eerdere stappen en controleer dat gelegenheid, sfeer, video en boodschap behouden blijven.
+- Pas de persoonlijke boodschap aan, herstart de app en controleer dat de tekst is hersteld.
+- Tik op de voorbeeldkaart in de samenvatting; controleer dat fullscreen de gekozen
+  Portrait-/Landscape-oriëntatie gebruikt en dat het kruisje je terugbrengt naar de samenvatting.
+- Sluit een landscape-preview terwijl je de telefoon horizontaal houdt: de wizard moet
+  direct portrait tonen. Draai de telefoon rechtop en controleer daarna automatische rotatie.
+- Draai de wizard zelf naar landscape en controleer dat de inhoud en knoppen bruikbaar blijven.
+- Controleer dat het gereedscherm bij ieder thema zwart blijft en de themakeuze
+  na fullscreen tik → kruisje → menu behouden is.
+- Controleer het eindscherm in Portrait en Landscape met de drie categorieën
+  en eigen tekst; preview-einde mag nooit het eindscherm activeren.
+- Test CLOSE, verbindingsverlies en achtergrondmodus vlak voor het video-einde,
+  tijdens de fade en tijdens het eindscherm. Er mag geen late overgang optreden.
 
 ## Na het testen
 
 Op de geteste Samsung Galaxy Z Flip6:
 
-1. Sluit de ChristmasBox-app. De app blijft op de telefoon geïnstalleerd.
+1. Sluit de Unfold-app. De app blijft op de telefoon geïnstalleerd.
 2. Open **Instellingen > Ontwikkelaarsopties** en schakel
    **USB-foutopsporing** uit als die nog aanstaat. Op het geteste toestel
    schakelde deze automatisch uit na 30 minuten.
@@ -351,11 +795,18 @@ te werken.
   `ChristmasBoxServerCallbacks`; deze herstart advertising bij disconnect.
   Controleer ook dat de service- en characteristic-UUID's overeenkomen met de app.
 - **Zwart scherm in plaats van video:** controleer dat een video is geselecteerd,
-  Bluetooth verbonden is en **Ready for boxing** actief is. Na OPEN blijft het
+  Bluetooth verbonden is en **KLAAR VOOR UITPAKKEN** actief is. Na OPEN blijft het
   scherm nog 500 ms zwart. De zwarte gereedlaag mag tijdens playback niet zichtbaar zijn;
   installeer de huidige app als je nog een oudere versie gebruikt.
 - **Biepjes niet hoorbaar:** zet het mediavolume hoger. De app verandert het
   systeemvolume niet; de toonsterkte is al maximaal.
+- **Preview niet hoorbaar:** de huidige preview heeft geluid ingeschakeld.
+  Controleer het mediavolume en of het videobestand een audiotrack bevat.
+- **Thema-afbeeldingen niet zichtbaar:** controleer de `MauiImage`-registratie,
+  de `theme_`-alias in de registry en of de nieuwste APK is geïnstalleerd.
+  De afbeelding is alleen op het menu zichtbaar, niet tijdens gereedstand of video.
+  Oudere builds dekten de menuachtergrond vrijwel volledig af met een donkere laag
+  en ondoorzichtige panelen; installeer de bijgewerkte build.
 - **Geen COM-poort:** leds bewijzen alleen dat het bord stroom krijgt. Probeer
   een andere USB-datakabel en pc-poort. Zet het bord zo nodig in downloadmodus:
   houd **BOOT** ingedrukt, druk kort op **RESET/RST** en laat **BOOT** los.

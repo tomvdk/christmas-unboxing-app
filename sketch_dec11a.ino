@@ -5,12 +5,12 @@
 
 BLECharacteristic* eventCharacteristic;
 
-class ChristmasBoxServerCallbacks : public BLEServerCallbacks
+class UnfoldServerCallbacks : public BLEServerCallbacks
 {
     void onDisconnect(BLEServer* server) override
     {
         BLEDevice::startAdvertising();
-        Serial.println("Verbinding verbroken; ChristmasBox opnieuw vindbaar");
+        Serial.println("Verbinding verbroken; Unfold Box opnieuw vindbaar");
     }
 };
 
@@ -29,7 +29,7 @@ void setup()
     BLEDevice::init("ChristmasBox");
 
     BLEServer* server = BLEDevice::createServer();
-    server->setCallbacks(new ChristmasBoxServerCallbacks());
+    server->setCallbacks(new UnfoldServerCallbacks());
 
     BLEService* service = server->createService(
         "09339724-f7dc-4a1e-a77d-0918459e7a24"
@@ -49,7 +49,7 @@ void setup()
     advertising->addServiceUUID(service->getUUID());
     advertising->start();
 
-    Serial.println("ChristmasBox Ready");
+    Serial.println("Unfold Ready");
 }
 
 void loop()

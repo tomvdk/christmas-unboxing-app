@@ -18,6 +18,8 @@ public static class MauiProgram
 			{
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
+				fonts.AddFont("Outfit-Medium.ttf", "OutfitMedium");
+				fonts.AddFont("Outfit-Light.ttf", "OutfitLight");
 			});
 
 		if (OperatingSystem.IsAndroidVersionAtLeast(26))
@@ -30,8 +32,16 @@ public static class MauiProgram
 		// - MainViewModel als singleton zodat de status behouden blijft bij navigatie.
 		builder.Services.AddSingleton<IBluetoothService, BluetoothService>();
 		builder.Services.AddSingleton<IVideoCatalogService, VideoCatalogService>();
+		builder.Services.AddSingleton<IPreferences>(_ => Preferences.Default);
+		builder.Services.AddSingleton<ThemeRegistry>();
+		builder.Services.AddSingleton<ThemeManager>();
+		builder.Services.AddSingleton<WelcomeViewModel>();
+		builder.Services.AddSingleton<WelcomePage>();
 		builder.Services.AddSingleton<MainViewModel>();
+		builder.Services.AddSingleton<ExperienceWizardViewModel>();
 		builder.Services.AddSingleton<MainPage>();
+		builder.Services.AddTransient<DeviceSelectionViewModel>();
+		builder.Services.AddTransient<DeviceSelectionPage>();
 
 #if DEBUG
 		builder.Logging.AddDebug();
