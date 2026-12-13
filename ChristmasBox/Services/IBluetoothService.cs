@@ -3,7 +3,7 @@ using ChristmasBox.Models;
 namespace ChristmasBox.Services;
 
 /// <summary>
-/// Abstractie van de BLE-communicatie met de ChristmasBox (ESP32-S3).
+/// Abstractie van de BLE-communicatie met de Unfold Box (ESP32-S3).
 /// </summary>
 public interface IBluetoothService
 {
