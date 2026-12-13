@@ -1,12 +1,13 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using ChristmasBox.Services;
 
 namespace ChristmasBox;
 
 public partial class App : Application
 {
-	public App()
+	public App(ThemeManager themeManager)
 	{
 		InitializeComponent();
+		themeManager.Initialize(Resources);
 	}
 
 	protected override Window CreateWindow(IActivationState? activationState)

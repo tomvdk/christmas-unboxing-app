@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Unfold app icon</title>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="0.85" y2="1"><stop stop-color="#10254b"/><stop offset=".48" stop-color="#0b132b"/><stop offset="1" stop-color="#030719"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffcf65" stop-opacity=".65"/><stop offset=".4" stop-color="#d99a32" stop-opacity=".22"/><stop offset="1" stop-color="#d99a32" stop-opacity="0"/></radialGradient>
+ <linearGradient id="left" x1=".1" y1=".7" x2=".8" y2=".3"><stop stop-color="#92500b"/><stop offset=".48" stop-color="#d4af37"/><stop offset=".8" stop-color="#ffd477"/><stop offset="1" stop-color="#fff1b1"/></linearGradient>
+ <linearGradient id="right" x1=".9" y1=".5" x2=".1" y2=".75"><stop stop-color="#b77817"/><stop offset=".45" stop-color="#e8b94e"/><stop offset=".8" stop-color="#ffda7c"/><stop offset="1" stop-color="#fff9d1"/></linearGradient>
+ <linearGradient id="fold" x1=".15" y1=".2" x2=".85" y2=".85"><stop stop-color="#85500f"/><stop offset=".55" stop-color="#b77b22"/><stop offset="1" stop-color="#f9c65e"/></linearGradient>
+ <linearGradient id="edge" x1="0" y1="0" x2=".65" y2="1"><stop stop-color="#fff2bd"/><stop offset=".55" stop-color="#e0aa43"/><stop offset="1" stop-color="#fff4b0"/></linearGradient>
+ <radialGradient id="core"><stop stop-color="#fffde8"/><stop offset=".16" stop-color="#fff3a4" stop-opacity=".95"/><stop offset=".45" stop-color="#ffce55" stop-opacity=".5"/><stop offset="1" stop-color="#ffb431" stop-opacity="0"/></radialGradient>
+ <clipPath id="tile"><rect width="1024" height="1024" rx="220"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<ellipse cx="512" cy="590" rx="355" ry="390" fill="url(#halo)"/>
+<g id="emblem" stroke-linejoin="round">
+<path d="M175 230 L335 324 Q399 363 399 412 L399 555 Q399 661 512 704 Q625 661 625 555 L625 412 Q625 363 689 324 L849 230 L849 482 C849 681 702 821 512 821 C322 821 175 681 175 482 Z" fill="url(#fold)" stroke="#d5a74a" stroke-width="1.5"/>
+<path d="M175 230 L335 324 Q399 363 399 412 L399 555 Q399 661 512 704 C407 670 175 599 175 482 Z" fill="url(#left)" stroke="url(#edge)" stroke-width="2"/>
+<path d="M849 230 L689 324 Q625 363 625 412 L625 555 Q625 661 512 704 C617 670 849 599 849 482 Z" fill="url(#right)" stroke="url(#edge)" stroke-width="2"/>
+<path d="M175 482 C175 599 407 670 512 704 L335 771 C242 716 175 606 175 482Z" fill="#8b510e" fill-opacity=".4"/>
+<path d="M335 771 C475 710 730 653 849 482 C849 681 702 821 512 821 C445 821 384 803 335 771Z" fill="url(#fold)" stroke="url(#edge)" stroke-width="1.5"/>
+<ellipse cx="512" cy="684" rx="155" ry="137" fill="url(#core)"/>
+<path d="M512 658 Q516 680 538 684 Q516 688 512 710 Q508 688 486 684 Q508 680 512 658Z" fill="#fff9d3"/>
+</g>
+<g fill="#ffe4a0"><circle cx="510" cy="510" r="3"/><circle cx="540" cy="459" r="3.5"/><circle cx="477" cy="438" r="2.5"/><circle cx="562" cy="386" r="2"/><circle cx="520" cy="334" r="2.5"/><circle cx="590" cy="286" r="2"/></g>
+</g>
+</svg>

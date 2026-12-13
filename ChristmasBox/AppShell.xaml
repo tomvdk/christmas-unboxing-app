@@ -4,10 +4,16 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:ChristmasBox.Views"
-    Title="ChristmasBox">
+    Shell.FlyoutBehavior="Disabled"
+    Title="Unfold">
 
     <ShellContent
-        Title="Home"
+        Title="Welkom"
+        ContentTemplate="{DataTemplate views:WelcomePage}"
+        Route="WelcomePage" />
+
+    <ShellContent
+        Title="Start"
         ContentTemplate="{DataTemplate views:MainPage}"
         Route="MainPage" />
 

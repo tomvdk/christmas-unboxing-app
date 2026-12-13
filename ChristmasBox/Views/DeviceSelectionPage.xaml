@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ChristmasBox.Views.DeviceSelectionPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ChristmasBox.ViewModels"
+    xmlns:models="clr-namespace:ChristmasBox.Models"
+    x:DataType="vm:DeviceSelectionViewModel"
+    Title="Kies een Unfold-box"
+    BackgroundColor="{DynamicResource OverlayColor}">
+    <Grid Padding="24" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="16">
+        <Label Text="Kies een Unfold-apparaat" FontSize="24" FontAttributes="Bold" />
+        <VerticalStackLayout Grid.Row="1" Spacing="8">
+            <Label Text="{Binding StatusText}" />
+            <Button Text="App-instellingen openen" IsVisible="{Binding NeedsPermissionSettings}"
+                    Clicked="OnOpenSettingsClicked" />
+            <ActivityIndicator IsRunning="{Binding IsScanning}" IsVisible="{Binding IsScanning}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <Button Text="Opnieuw zoeken" Command="{Binding ScanCommand}" />
+                <Button Grid.Column="1" Text="Stop zoeken" Command="{Binding StopScanCommand}" />
+            </Grid>
+        </VerticalStackLayout>
+        <CollectionView Grid.Row="2"
+                        ItemsSource="{Binding Devices}"
+                        IsEnabled="{Binding CanSelectDevice}"
+                        SelectionMode="Single"
+                        SelectedItem="{Binding SelectedDevice}">
+            <CollectionView.EmptyView>
+                <Label Text="Nog geen apparaten gevonden." Margin="0,24" HorizontalTextAlignment="Center" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:BleDeviceOption">
+                    <Border Padding="16" Margin="0,4" StrokeShape="RoundRectangle 12">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup Name="CommonStates">
+                                <VisualState Name="Normal">
+                                    <VisualState.Setters>
+                                        <Setter Property="Stroke" Value="{DynamicResource SecondaryColor}" />
+                                        <Setter Property="StrokeThickness" Value="1" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState Name="Selected">
+                                    <VisualState.Setters>
+                                        <Setter Property="Stroke" Value="{DynamicResource AccentColor}" />
+                                        <Setter Property="StrokeThickness" Value="3" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding DisplayName}" FontSize="18" FontAttributes="Bold" />
+                            <Label Text="{Binding Details}" FontSize="12" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+        <VerticalStackLayout Grid.Row="3" Spacing="8">
+            <Label Text="{Binding SelectionText}" />
+            <ActivityIndicator IsRunning="{Binding IsConnecting}" IsVisible="{Binding IsConnecting}" />
+        </VerticalStackLayout>
+        <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="12">
+            <Button Text="Annuleren" Clicked="OnCancelClicked" />
+            <Button Grid.Column="1" Text="Verbinden" Command="{Binding ConnectCommand}" />
+        </Grid>
+    </Grid>
+</ContentPage>

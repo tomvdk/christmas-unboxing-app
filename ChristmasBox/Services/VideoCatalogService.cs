@@ -1,32 +1,49 @@
 using System.Text.Json;
 using ChristmasBox.Models;
+using Microsoft.Maui.Storage;
 
 namespace ChristmasBox.Services;
 
 public sealed class VideoCatalogService : IVideoCatalogService
 {
     private const string CatalogFileName = "Videos.json";
+    private readonly Func<Task<Stream>> _openCatalog;
+    private readonly ImportedVideoStore _importedVideos;
+
+    public VideoCatalogService() : this(
+        () => FileSystem.OpenAppPackageFileAsync(CatalogFileName),
+        new ImportedVideoStore(
+            Path.Combine(FileSystem.AppDataDirectory, "imported-videos"),
+            ValidateVideoAsync,
+            GetAvailableBytes))
+    {
+    }
+
+    internal VideoCatalogService(Func<Task<Stream>> openCatalog, ImportedVideoStore importedVideos)
+    {
+        _openCatalog = openCatalog;
+        _importedVideos = importedVideos;
+    }
 
     public async Task<IReadOnlyList<VideoOption>> LoadAsync()
     {
-        await using var catalogStream = await FileSystem.OpenAppPackageFileAsync(CatalogFileName);
+        await using var catalogStream = await _openCatalog();
         var videos = await JsonSerializer.DeserializeAsync<List<VideoOption>>(
             catalogStream,
             new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
-        if (videos is null || videos.Count == 0)
+        if (videos is null)
         {
-            throw new InvalidDataException("Videos.json bevat geen video's.");
+            throw new InvalidDataException("Videos.json bevat geen geldige videolijst.");
         }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var fileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var video in videos)
         {
-            if (string.IsNullOrWhiteSpace(video.Name) || !IsValidFileName(video.FileName))
+            if (video is null || video.IsImported || string.IsNullOrWhiteSpace(video.Name) || !IsValidFileName(video.FileName))
             {
-                throw new InvalidDataException(
-                    $"Ongeldige video-invoer in Videos.json: '{video.Name}' / '{video.FileName}'.");
+                throw new InvalidDataException("Videos.json bevat een ongeldige video-invoer.");
             }
 
             if (!names.Add(video.Name) || !fileNames.Add(video.FileName))
@@ -36,22 +53,91 @@ public sealed class VideoCatalogService : IVideoCatalogService
             }
         }
 
+        var imported = await _importedVideos.LoadAsync();
+        foreach (var video in imported)
+        {
+            if (!names.Add(video.Name))
+            {
+                throw new InvalidDataException($"De naam '{video.Name}' staat zowel in de meegeleverde als eigen video's.");
+            }
+            videos.Add(video);
+        }
         return videos;
     }
 
     public async Task<string> CopyToAppDataAsync(VideoOption video)
     {
+        if (video.IsImported)
+        {
+            var importedPath = _importedVideos.GetPath(video);
+            if (!File.Exists(importedPath))
+            {
+                throw new FileNotFoundException($"Eigen video ontbreekt: {video.Name}", importedPath);
+            }
+            return importedPath;
+        }
         if (!IsValidFileName(video.FileName))
         {
             throw new InvalidDataException($"Ongeldige videobestandsnaam: '{video.FileName}'.");
         }
 
-        var videoPath = Path.Combine(FileSystem.AppDataDirectory, video.FileName);
+        var directory = Path.Combine(FileSystem.AppDataDirectory, "packaged-videos");
+        Directory.CreateDirectory(directory);
+        var videoPath = Path.Combine(directory, video.FileName);
         await using var source = await FileSystem.OpenAppPackageFileAsync(video.FileName);
         await using var destination = File.Create(videoPath);
         await source.CopyToAsync(destination);
         return videoPath;
     }
+
+    public async Task<VideoOption> ImportAsync(Stream source, string name, IProgress<VideoImportProgress> progress, CancellationToken cancellationToken)
+    {
+        var videos = await LoadAsync();
+        return await _importedVideos.ImportAsync(source, name, videos.Where(video => !video.IsImported).Select(video => video.Name), progress, cancellationToken);
+    }
+
+    public async Task<VideoOption> RenameAsync(VideoOption video, string name)
+    {
+        var videos = await LoadAsync();
+        return await _importedVideos.RenameAsync(video, name, videos.Where(item => !item.IsImported).Select(item => item.Name));
+    }
+
+    public Task DeleteAsync(VideoOption video) => _importedVideos.DeleteAsync(video);
+
+    private static long GetAvailableBytes()
+    {
+#if ANDROID
+        using var storage = new Android.OS.StatFs(FileSystem.AppDataDirectory);
+        return storage.AvailableBytes;
+#else
+        return new DriveInfo(Path.GetPathRoot(FileSystem.AppDataDirectory)!).AvailableFreeSpace;
+#endif
+    }
+
+    private static Task ValidateVideoAsync(string path, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+#if ANDROID
+            using var player = new Android.Media.MediaPlayer();
+            try
+            {
+                player.SetDataSource(path);
+                player.Prepare();
+                if (player.VideoWidth <= 0 || player.VideoHeight <= 0 || player.Duration <= 0)
+                {
+                    throw new InvalidDataException("Dit bestand bevat geen bruikbare video.");
+                }
+            }
+            finally
+            {
+                player.Release();
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+#else
+            throw new PlatformNotSupportedException("Video-import is alleen beschikbaar op Android.");
+#endif
+        }, cancellationToken);
 
     private static bool IsValidFileName(string? fileName) =>
         !string.IsNullOrWhiteSpace(fileName)

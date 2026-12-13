@@ -4,5 +4,7 @@ public enum BoxState
 {
     Waiting,
     Starting,
-    Playing
+    Playing,
+    FadingToEnding,
+    ShowingEnding
 }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+    <Color x:Key="PlaybackBackgroundColor">#000000</Color>
+    <Color x:Key="TransparentColor">Transparent</Color>
+    <Color x:Key="VideoCloseBackgroundColor">#CC000000</Color>
+    <Color x:Key="WizardDisabledButtonBackgroundColor">#14FFFFFF</Color>
+    <Color x:Key="WizardDisabledButtonBorderColor">#1AFFFFFF</Color>
+    <Color x:Key="WizardDisabledButtonTextColor">#59FFFFFF</Color>
+    <Color x:Key="ConnectedStatusColor">#008000</Color>
+    <Color x:Key="DisconnectedStatusColor">#FF0000</Color>
+    <Color x:Key="WelcomeBackgroundColor">#0B132B</Color>
+    <Color x:Key="WelcomeGoldColor">#D4AF37</Color>
+    <Color x:Key="WelcomeTextColor">#FFFFFF</Color>
+    <Color x:Key="WelcomeTaglineColor">#D6DCE7</Color>
+    <RadialGradientBrush x:Key="WelcomeGlowBrush" Center="0.5,0.5" Radius="0.5">
+        <GradientStop Color="#66D4AF37" Offset="0" />
+        <GradientStop Color="#00D4AF37" Offset="1" />
+    </RadialGradientBrush>
+</ResourceDictionary>

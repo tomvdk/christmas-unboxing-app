@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="ChristmasBox.Views.WelcomePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:vm="clr-namespace:ChristmasBox.ViewModels"
+    x:DataType="vm:WelcomeViewModel"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    Shell.FlyoutItemIsVisible="False"
+    BackgroundColor="{DynamicResource WelcomeBackgroundColor}"
+    Title="Unfold">
+    <Grid x:Name="WelcomeContent" Opacity="1">
+        <Grid.GestureRecognizers>
+            <TapGestureRecognizer Tapped="OnWelcomeTapped" />
+        </Grid.GestureRecognizers>
+        <Grid Padding="32" RowDefinitions="*,Auto,*">
+            <VerticalStackLayout Grid.Row="1" Spacing="18" HorizontalOptions="Center"
+                                 VerticalOptions="Center">
+                <Grid WidthRequest="220" HeightRequest="220" HorizontalOptions="Center">
+                    <Ellipse x:Name="LogoGlow" WidthRequest="210" HeightRequest="210"
+                             Fill="{StaticResource WelcomeGlowBrush}" Opacity="0.12"
+                             HorizontalOptions="Center" VerticalOptions="Center" />
+                    <Image x:Name="Logo" Source="unfold_welcome_logo.png"
+                           WidthRequest="140" HeightRequest="140"
+                           Aspect="AspectFit" Opacity="0.0"
+                           HorizontalOptions="Center" VerticalOptions="Center"
+                           SemanticProperties.Description="Unfold-logo" />
+                </Grid>
+                <Label x:Name="BrandTitle" Text="{Binding AppName}"
+                       FontFamily="OutfitMedium" FontSize="38"
+                       CharacterSpacing="1.5" HorizontalTextAlignment="Center"
+                       TextColor="{DynamicResource WelcomeTextColor}" Opacity="0.0" />
+                <Grid x:Name="TaglineReveal" HorizontalOptions="Center">
+                    <Label x:Name="Tagline" Text="{Binding Tagline}" FontFamily="OutfitLight" FontSize="18"
+                           CharacterSpacing="0.3"
+                           HorizontalTextAlignment="Center"
+                           TextColor="{DynamicResource WelcomeTaglineColor}" Opacity="0.0" />
+                </Grid>
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>
