@@ -171,6 +171,6 @@ public partial class WelcomePage : ContentPage
         }
 
         _isNavigationStarted = true;
-        await Shell.Current.GoToAsync("//MainPage", animate: false);
+        await Shell.Current.GoToAsync("//ExperiencesPage", animate: false);
     }
 }

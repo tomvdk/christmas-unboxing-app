@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Globalization;
 using ChristmasBox.Models;
 using Microsoft.Maui.Storage;
 
@@ -103,6 +104,42 @@ public sealed class VideoCatalogService : IVideoCatalogService
     }
 
     public Task DeleteAsync(VideoOption video) => _importedVideos.DeleteAsync(video);
+
+    internal static PlaybackOrientation? DetermineOrientation(int width, int height, int rotation)
+    {
+        if (width <= 0 || height <= 0 || rotation is not (0 or 90 or 180 or 270))
+        {
+            throw new InvalidDataException("De beeldafmetingen of rotatie van de video zijn ongeldig.");
+        }
+        if (rotation is 90 or 270)
+        {
+            (width, height) = (height, width);
+        }
+        return width == height ? null
+            : width > height ? PlaybackOrientation.Landscape : PlaybackOrientation.Portrait;
+    }
+
+#if ANDROID
+    public Task<PlaybackOrientation?> GetOrientationAsync(string videoPath) => Task.Run(() =>
+    {
+        using var metadata = new Android.Media.MediaMetadataRetriever();
+        metadata.SetDataSource(videoPath);
+        if (!int.TryParse(metadata.ExtractMetadata(Android.Media.MetadataKey.VideoWidth),
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out var width)
+            || !int.TryParse(metadata.ExtractMetadata(Android.Media.MetadataKey.VideoHeight),
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out var height)
+            || !int.TryParse(metadata.ExtractMetadata(Android.Media.MetadataKey.VideoRotation),
+                NumberStyles.Integer, CultureInfo.InvariantCulture, out var rotation))
+        {
+            throw new InvalidDataException("De beeldafmetingen of rotatie van de video zijn niet beschikbaar.");
+        }
+        return DetermineOrientation(width, height, rotation);
+    });
+#else
+    public Task<PlaybackOrientation?> GetOrientationAsync(string videoPath) =>
+        Task.FromException<PlaybackOrientation?>(
+            new PlatformNotSupportedException("Video-oriëntatie herkennen is alleen beschikbaar op Android."));
+#endif
 
     private static long GetAvailableBytes()
     {

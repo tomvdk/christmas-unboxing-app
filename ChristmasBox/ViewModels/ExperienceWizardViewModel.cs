@@ -3,22 +3,22 @@ using ChristmasBox.Models;
 using ChristmasBox.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
-using Microsoft.Maui.Storage;
+using SavedExperience = ChristmasBox.Models.Library.ExperienceDefinition;
 
 namespace ChristmasBox.ViewModels;
 
 public partial class ExperienceWizardViewModel : ObservableObject
 {
-    private const string EndingTitlePreferenceKey = "unfold.experience.endingTitle";
-    private const string EndingMessagePreferenceKey = "unfold.experience.endingMessage";
-    private const int StepCount = 6;
+    private const int StepCount = 5;
 
     private readonly MainViewModel _experience;
     private readonly ThemeManager _themeManager;
     private readonly ThemeRegistry _themeRegistry;
-    private readonly IPreferences _preferences;
-    private readonly ILogger<ExperienceWizardViewModel> _logger;
+    private SavedExperience? _editingExperience;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSave))]
+    private string _experienceName = string.Empty;
 
     [ObservableProperty]
     private WizardStep _currentStep = WizardStep.Occasion;
@@ -30,7 +30,12 @@ public partial class ExperienceWizardViewModel : ObservableObject
     private ExperienceChoiceViewModel? _selectedMood;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFullscreenVideoVisible))]
     private bool _isEndingPreviewVisible;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFullscreenVideoVisible))]
+    private bool _isPreviewVideoVisible;
 
     [ObservableProperty]
     private ExperienceDefinition? _previewExperience;
@@ -38,19 +43,11 @@ public partial class ExperienceWizardViewModel : ObservableObject
     public ExperienceWizardViewModel(
         MainViewModel experience,
         ThemeManager themeManager,
-        ThemeRegistry themeRegistry,
-        IPreferences preferences,
-        ILogger<ExperienceWizardViewModel> logger)
+        ThemeRegistry themeRegistry)
     {
         _experience = experience;
         _themeManager = themeManager;
         _themeRegistry = themeRegistry;
-        _preferences = preferences;
-        _logger = logger;
-
-        Experience.EndingTitle = preferences.Get(EndingTitlePreferenceKey, Experience.EndingTitle);
-        Experience.EndingMessage = preferences.Get(EndingMessagePreferenceKey, Experience.EndingMessage);
-
         Occasions = new ObservableCollection<ExperienceChoiceViewModel>(
             themeRegistry.Categories.Select(category =>
             {
@@ -78,22 +75,23 @@ public partial class ExperienceWizardViewModel : ObservableObject
     public bool IsMoodStep => CurrentStep == WizardStep.Mood;
     public bool IsVideoStep => CurrentStep == WizardStep.Video;
     public bool IsPersonalMessageStep => CurrentStep == WizardStep.PersonalMessage;
-    public bool IsDeviceStep => CurrentStep == WizardStep.Device;
     public bool IsSummaryStep => CurrentStep == WizardStep.Summary;
+    public bool IsFullscreenVideoVisible => (IsEndingPreviewVisible && IsPreviewVideoVisible)
+        || Experience.IsVideoVisible;
     public bool CanGoBack => CurrentStep != WizardStep.Occasion;
     public bool CanShowNext => CurrentStep != WizardStep.Summary;
+    public bool CanSave => IsSummaryStep && !string.IsNullOrWhiteSpace(ExperienceName)
+        && Experience.SelectedVideo is not null && !Experience.IsBusy && !Experience.IsDetectingVideoOrientation;
 
     public bool CanGoNext => CurrentStep switch
     {
         WizardStep.Occasion => SelectedOccasion is not null,
         WizardStep.Mood => SelectedMood is not null,
-        WizardStep.Video => Experience.SelectedVideo is not null,
+        WizardStep.Video => Experience.SelectedVideo is not null && !Experience.IsDetectingVideoOrientation,
         WizardStep.PersonalMessage => true,
-        WizardStep.Device => Experience.IsConnected,
         _ => false
     };
 
-    public bool CanStartExperience => Experience.SetReadyForBoxingCommand.CanExecute(null);
     public bool HasValidationMessage => !string.IsNullOrEmpty(ValidationMessage);
 
     public string ProgressText => $"Stap {(int)CurrentStep + 1} van {StepCount}";
@@ -105,8 +103,7 @@ public partial class ExperienceWizardViewModel : ObservableObject
         WizardStep.Mood => "Kies de sfeer",
         WizardStep.Video => "Kies een video",
         WizardStep.PersonalMessage => "Voeg een persoonlijke boodschap toe",
-        WizardStep.Device => "Verbind je Unfold-apparaat",
-        WizardStep.Summary => "Jouw verrassing",
+        WizardStep.Summary => "Bewaar jouw verhaal",
         _ => throw new ArgumentOutOfRangeException(nameof(CurrentStep))
     };
 
@@ -116,37 +113,68 @@ public partial class ExperienceWizardViewModel : ObservableObject
         WizardStep.Mood => "Kies het gevoel dat je wilt overbrengen.",
         WizardStep.Video => "Kies de video die het verhaal vertelt.",
         WizardStep.PersonalMessage => "Maak het laatste moment persoonlijk.",
-        WizardStep.Device => "Verbind de doos die jouw verrassing onthult.",
-        WizardStep.Summary => "Alles is klaar voor de onthulling.",
+        WizardStep.Summary => "Geef je verhaal een naam en bewaar het voor later.",
         _ => string.Empty
     };
 
-    public string NextButtonText => CurrentStep == WizardStep.Device
-        ? "Samenvatting"
-        : "Volgende";
+    public string NextButtonText => "Volgende";
 
     public string ValidationMessage => CanGoNext || CurrentStep == WizardStep.Summary
         ? string.Empty
         : CurrentStep switch
         {
+            WizardStep.Video when Experience.IsDetectingVideoOrientation => "De schermrichting wordt herkend…",
             WizardStep.Video => "Kies een video om verder te gaan.",
-            WizardStep.Device => "Verbind een Unfold-apparaat om verder te gaan.",
             _ => "Kies een optie om verder te gaan."
         };
 
-    public void SavePersonalMessage()
+    public async Task InitializeAsync(SavedExperience? saved)
     {
-        try
+        _editingExperience = saved;
+        CurrentStep = WizardStep.Occasion;
+        IsEndingPreviewVisible = false;
+        IsPreviewVideoVisible = false;
+        ExperienceName = saved?.Name ?? string.Empty;
+        var theme = saved is null
+            ? _themeRegistry.DefaultTheme
+            : _themeRegistry.Get(saved.ThemeCategory, saved.ThemeVariant);
+        SelectedOccasion = Occasions.First(choice => choice.Theme.Category == theme.Category);
+        SelectedMood = Moods.First(choice => choice.Theme.Variant == theme.Variant);
+        Experience.SelectTheme(theme.Category, theme.Variant);
+        var defaults = _themeManager.GetEndingDefaults();
+        Experience.EndingTitle = saved?.EndingTitle ?? defaults.Title;
+        Experience.EndingMessage = saved?.EndingMessage ?? defaults.Message;
+        Experience.SelectedPlaybackOrientation = saved?.PlaybackOrientation ?? PlaybackOrientation.Portrait;
+        Experience.SelectedVideo = null;
+        await Experience.LoadVideosAsync(reload: true);
+        if (saved is not null)
         {
-            _preferences.Set(EndingTitlePreferenceKey, Experience.EndingTitle);
-            _preferences.Set(EndingMessagePreferenceKey, Experience.EndingMessage);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "The personal experience message could not be saved.");
-            Experience.StatusText = "Je persoonlijke boodschap kon niet worden opgeslagen.";
+            Experience.SelectedVideo = Experience.Videos.FirstOrDefault(video => GetVideoId(video) == saved.VideoId);
+            if (Experience.SelectedVideo is null)
+            {
+                Experience.StatusText += " De opgeslagen video is niet beschikbaar. Kies opnieuw een video.";
+            }
         }
     }
+
+    public SavedExperience CreateDefinition()
+    {
+        if (!CanSave || Experience.SelectedVideo is not { } video)
+        {
+            throw new InvalidOperationException("Vul een naam in en kies een video.");
+        }
+        var now = DateTimeOffset.UtcNow;
+        return new SavedExperience(
+            _editingExperience?.Id ?? Guid.NewGuid(), ExperienceName.Trim(),
+            Experience.SelectedThemeCategory, Experience.SelectedThemeVariant,
+            GetVideoId(video), Experience.EndingTitle, Experience.EndingMessage,
+            _editingExperience?.CreatedAt ?? now, now, Experience.SelectedPlaybackOrientation);
+    }
+
+    public static string GetVideoId(VideoOption video) =>
+        $"{(video.IsImported ? "imported" : "bundled")}:{video.FileName}";
+
+    public void MarkSaved(SavedExperience experience) => _editingExperience = experience;
 
     public void HandleBack()
     {
@@ -172,10 +200,6 @@ public partial class ExperienceWizardViewModel : ObservableObject
             return;
         }
 
-        if (CurrentStep == WizardStep.PersonalMessage)
-        {
-            SavePersonalMessage();
-        }
         CurrentStep--;
     }
 
@@ -203,11 +227,24 @@ public partial class ExperienceWizardViewModel : ObservableObject
 
         PreviewExperience = _themeManager.CreateExperience(
             video.Name, Experience.EndingTitle, Experience.EndingMessage);
+        IsPreviewVideoVisible = true;
         IsEndingPreviewVisible = true;
     }
 
+    public void CompletePreviewVideo()
+    {
+        if (IsEndingPreviewVisible)
+        {
+            IsPreviewVideoVisible = false;
+        }
+    }
+
     [RelayCommand]
-    private void CloseEndingPreview() => IsEndingPreviewVisible = false;
+    private void CloseEndingPreview()
+    {
+        IsEndingPreviewVisible = false;
+        IsPreviewVideoVisible = false;
+    }
 
     [RelayCommand(CanExecute = nameof(CanGoNext))]
     private void NextStep()
@@ -217,10 +254,6 @@ public partial class ExperienceWizardViewModel : ObservableObject
             return;
         }
 
-        if (CurrentStep == WizardStep.PersonalMessage)
-        {
-            SavePersonalMessage();
-        }
         CurrentStep = (WizardStep)((int)CurrentStep + 1);
     }
 
@@ -234,8 +267,8 @@ public partial class ExperienceWizardViewModel : ObservableObject
         OnPropertyChanged(nameof(IsMoodStep));
         OnPropertyChanged(nameof(IsVideoStep));
         OnPropertyChanged(nameof(IsPersonalMessageStep));
-        OnPropertyChanged(nameof(IsDeviceStep));
         OnPropertyChanged(nameof(IsSummaryStep));
+        OnPropertyChanged(nameof(CanSave));
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanShowNext));
         OnPropertyChanged(nameof(ProgressText));
@@ -285,9 +318,9 @@ public partial class ExperienceWizardViewModel : ObservableObject
 
     private void OnExperiencePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainViewModel.EndingTitle) or nameof(MainViewModel.EndingMessage))
+        if (e.PropertyName == nameof(MainViewModel.IsVideoVisible))
         {
-            SavePersonalMessage();
+            OnPropertyChanged(nameof(IsFullscreenVideoVisible));
         }
         NotifyNavigationState();
     }
@@ -295,7 +328,7 @@ public partial class ExperienceWizardViewModel : ObservableObject
     private void NotifyNavigationState()
     {
         OnPropertyChanged(nameof(CanGoNext));
-        OnPropertyChanged(nameof(CanStartExperience));
+        OnPropertyChanged(nameof(CanSave));
         OnPropertyChanged(nameof(ValidationMessage));
         OnPropertyChanged(nameof(HasValidationMessage));
         NextStepCommand.NotifyCanExecuteChanged();

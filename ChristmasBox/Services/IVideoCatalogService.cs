@@ -8,6 +8,8 @@ public interface IVideoCatalogService
 
     Task<string> CopyToAppDataAsync(VideoOption video);
 
+    Task<PlaybackOrientation?> GetOrientationAsync(string videoPath);
+
     Task<VideoOption> ImportAsync(Stream source, string name, IProgress<VideoImportProgress> progress, CancellationToken cancellationToken);
 
     Task<VideoOption> RenameAsync(VideoOption video, string name);

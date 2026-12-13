@@ -22,6 +22,23 @@ public partial class EndingScreenView : ContentView
         set => SetValue(CropOrientationProperty, value);
     }
 
+    protected override void OnSizeAllocated(double width, double height)
+    {
+        base.OnSizeAllocated(width, height);
+        if (width <= 0)
+        {
+            return;
+        }
+
+        var textWidth = Math.Max(0, Math.Min(640, width - 64));
+        if (EndingTextScroll.WidthRequest != textWidth)
+        {
+            // Wrap text to the visible scroll viewport, not a wider measured child.
+            EndingTextScroll.WidthRequest = textWidth;
+            EndingText.WidthRequest = textWidth;
+        }
+    }
+
     private static void OnCropOrientationChanged(BindableObject bindable, object oldValue, object newValue)
     {
         var view = (EndingScreenView)bindable;

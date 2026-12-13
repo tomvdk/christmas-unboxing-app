@@ -6,6 +6,7 @@ namespace ChristmasBox.Services;
 
 public sealed class ImportedVideoStore
 {
+    private const long MaxVideoBytes = 250_000_000;
     private const long StorageReserve = 10 * 1024 * 1024;
     private readonly string _directory;
     private readonly Func<string, CancellationToken, Task> _validateVideo;
@@ -62,6 +63,10 @@ public sealed class ImportedVideoStore
             name = ValidateName(name, videos.Select(video => video.Name).Concat(reservedNames));
             Directory.CreateDirectory(_directory);
             long? total = source.CanSeek ? source.Length - source.Position : null;
+            if (total > MaxVideoBytes)
+            {
+                throw new InvalidDataException("Een video mag maximaal 250 MB groot zijn.");
+            }
             var budget = _availableBytes() - StorageReserve;
             if (budget <= 0 || total is { } length && length > budget)
             {
@@ -79,6 +84,10 @@ public sealed class ImportedVideoStore
                 int read;
                 while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
                 {
+                    if (copied + read > MaxVideoBytes)
+                    {
+                        throw new InvalidDataException("Een video mag maximaal 250 MB groot zijn.");
+                    }
                     if (copied + read > budget)
                     {
                         throw new IOException("Onvoldoende vrije opslag om deze video te importeren. Maak ruimte vrij.");

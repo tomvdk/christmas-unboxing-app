@@ -49,6 +49,27 @@
         </Setter>
     </Style>
 
+    <Style x:Key="WizardPrimaryButtonStyle" TargetType="Button"
+           BasedOn="{StaticResource Microsoft.Maui.Controls.Button}">
+        <Setter Property="VisualStateManager.VisualStateGroups">
+            <VisualStateGroupList>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Property="TextColor" Value="{StaticResource WizardDisabledButtonTextColor}" />
+                            <Setter Property="BackgroundColor" Value="{StaticResource WizardDisabledButtonBackgroundColor}" />
+                            <Setter Property="BorderColor" Value="{StaticResource WizardDisabledButtonBorderColor}" />
+                            <Setter Property="BorderWidth" Value="1" />
+                            <Setter Property="Shadow" Value="{x:Null}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver" />
+                </VisualStateGroup>
+            </VisualStateGroupList>
+        </Setter>
+    </Style>
+
     <Style TargetType="CheckBox">
         <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource Primary}, Dark={StaticResource White}}" />
         <Setter Property="MinimumHeightRequest" Value="44"/>

@@ -17,6 +17,8 @@ public partial class MainViewModel : ObservableObject
     private bool _updatingThemeSelection;
     private CancellationTokenSource? _videoStartCancellation;
     private int _playbackRevision;
+    private int _orientationDetectionRevision;
+    private int _orientationSelectionRevision;
 
     [ObservableProperty]
     private ThemeCategory _selectedThemeCategory;
@@ -98,6 +100,10 @@ public partial class MainViewModel : ObservableObject
     private PlaybackOrientation _selectedPlaybackOrientation = PlaybackOrientation.Portrait;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanManageOwnVideo))]
+    private bool _isDetectingVideoOrientation;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConnectionStatus))]
     private BleDeviceOption? _connectedDevice;
 
@@ -137,13 +143,13 @@ public partial class MainViewModel : ObservableObject
     public string ConnectionStatus => IsConnected && ConnectedDevice is { } device
         ? $"Verbonden met {device.DisplayName} ({device.ShortId})" : "Niet verbonden";
 
-    public string DeviceButtonText => IsConnected ? "Ander apparaat kiezen" : "Kies apparaat";
+    public string DeviceButtonText => IsConnected ? "Andere Unfold Box kiezen" : "Kies een Unfold Box";
 
     public string ReadyHint => IsBusy ? "Even wachten tot de huidige actie klaar is."
-        : !IsConnected ? "Kies een apparaat en bevestig de verbinding."
+        : !IsConnected ? "Verbind eerst je Unfold Box."
         : SelectedVideo is null ? "Kies een cadeauvideo."
         : !IsSelectedVideoPrepared ? "De geselecteerde video wordt voorbereid."
-        : "Klaar: tik op Klaar voor uitpakken.";
+        : "";
 
     public ObservableCollection<VideoOption> Videos { get; } = new();
 
@@ -163,7 +169,15 @@ public partial class MainViewModel : ObservableObject
 
     public bool CanSelectVideo => !IsBusy && !IsReadyForBoxing && CurrentState == BoxState.Waiting;
 
-    public bool CanManageOwnVideo => CanSelectVideo && SelectedVideo?.IsImported == true;
+    public bool CanManageOwnVideo => CanSelectVideo && !IsDetectingVideoOrientation && SelectedVideo?.IsImported == true;
+
+    internal static int GetUnboxingVolume(int currentVolume, int maximumVolume)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumVolume);
+        ArgumentOutOfRangeException.ThrowIfNegative(currentVolume);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(currentVolume, maximumVolume);
+        return Math.Max(currentVolume, maximumVolume / 2 + maximumVolume % 2);
+    }
 
     public async Task LoadVideosAsync(bool reload = false)
     {
@@ -183,7 +197,7 @@ public partial class MainViewModel : ObservableObject
             }
             SelectedVideo = selected is null ? null
                 : videos.FirstOrDefault(video => video.FileName == selected.FileName && video.IsImported == selected.IsImported);
-            StatusText = "Selecteer een video en maak verbinding met een Unfold-apparaat.";
+            StatusText = "Kies een video voor je verhaal.";
         }
         catch (Exception ex)
         {
@@ -203,6 +217,57 @@ public partial class MainViewModel : ObservableObject
     public void SetVideoPrepared(bool isPrepared)
     {
         IsSelectedVideoPrepared = isPrepared;
+    }
+
+    public async Task DetectVideoOrientationAsync(VideoOption video, Func<Task<string?>> prepareVideo,
+        Action<Exception> logError)
+    {
+        var request = ++_orientationDetectionRevision;
+        var selectionRevision = _orientationSelectionRevision;
+        IsDetectingVideoOrientation = true;
+        try
+        {
+            var path = await prepareVideo();
+            if (path is null || request != _orientationDetectionRevision || SelectedVideo != video)
+            {
+                return;
+            }
+            var orientation = await _videoCatalogService.GetOrientationAsync(path);
+            if (request != _orientationDetectionRevision || SelectedVideo != video
+                || selectionRevision != _orientationSelectionRevision)
+            {
+                return;
+            }
+            if (orientation is { } detected)
+            {
+                SelectedPlaybackOrientation = detected;
+            }
+            else
+            {
+                StatusText = "De video is vierkant. Kies zelf een schermrichting.";
+            }
+        }
+        catch (Exception ex)
+        {
+            logError(ex);
+            if (request == _orientationDetectionRevision && SelectedVideo == video)
+            {
+                StatusText = $"Schermrichting herkennen mislukt: {ex.Message} Kies zelf een schermrichting.";
+            }
+        }
+        finally
+        {
+            if (request == _orientationDetectionRevision)
+            {
+                IsDetectingVideoOrientation = false;
+            }
+        }
+    }
+
+    public void CancelVideoOrientationDetection()
+    {
+        _orientationDetectionRevision++;
+        IsDetectingVideoOrientation = false;
     }
 
     public void ReportVideoPrepared(VideoOption video)
@@ -226,7 +291,7 @@ public partial class MainViewModel : ObservableObject
         ResetToWaiting();
         IsReadyForBoxing = false;
         CurrentExperience = null;
-        StatusText = IsConnected ? "Every gift has a story." : "Niet verbonden met een Unfold-apparaat.";
+        StatusText = IsConnected ? "Every gift has a story." : "Niet verbonden met een Unfold Box.";
     }
 
     public void RefreshConnection()
@@ -338,8 +403,12 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedVideoChanged(VideoOption? value)
     {
+        CancelVideoOrientationDetection();
         IsSelectedVideoPrepared = false;
     }
+
+    partial void OnSelectedPlaybackOrientationChanged(PlaybackOrientation value) =>
+        _orientationSelectionRevision++;
 
     partial void OnSelectedThemeCategoryChanged(ThemeCategory value)
     {
@@ -404,7 +473,7 @@ public partial class MainViewModel : ObservableObject
             case BoxEventType.BoxOpened:
                 if (!IsReadyForBoxing || SelectedVideo is null)
                 {
-                    StatusText = "Selecteer een video en tik op Klaar voor uitpakken.";
+                    StatusText = "Selecteer een video en tik op Klaarzetten.";
                     break;
                 }
 

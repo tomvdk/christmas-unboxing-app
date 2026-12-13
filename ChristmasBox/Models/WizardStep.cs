@@ -6,6 +6,5 @@ public enum WizardStep
     Mood,
     Video,
     PersonalMessage,
-    Device,
     Summary
 }

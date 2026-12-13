@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="ChristmasBox.Views.MainPage"
+    x:Name="Page"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:converters="clr-namespace:ChristmasBox.Converters"
@@ -18,26 +19,6 @@
 
     <ContentPage.Resources>
         <converters:PlaybackOrientationConverter x:Key="PlaybackOrientationConverter" />
-        <Style x:Key="WizardPrimaryButtonStyle" TargetType="Button"
-               BasedOn="{StaticResource Microsoft.Maui.Controls.Button}">
-            <Setter Property="VisualStateManager.VisualStateGroups">
-                <VisualStateGroupList>
-                    <VisualStateGroup x:Name="CommonStates">
-                        <VisualState x:Name="Normal" />
-                        <VisualState x:Name="Disabled">
-                            <VisualState.Setters>
-                                <Setter Property="TextColor" Value="{StaticResource WizardDisabledButtonTextColor}" />
-                                <Setter Property="BackgroundColor" Value="{StaticResource WizardDisabledButtonBackgroundColor}" />
-                                <Setter Property="BorderColor" Value="{StaticResource WizardDisabledButtonBorderColor}" />
-                                <Setter Property="BorderWidth" Value="1" />
-                                <Setter Property="Shadow" Value="{x:Null}" />
-                            </VisualState.Setters>
-                        </VisualState>
-                        <VisualState x:Name="PointerOver" />
-                    </VisualStateGroup>
-                </VisualStateGroupList>
-            </Setter>
-        </Style>
         <DataTemplate x:Key="ExperienceChoiceTemplate"
                       x:DataType="vm:ExperienceChoiceViewModel">
             <Border Margin="0,0,0,14"
@@ -81,15 +62,18 @@
     <Grid>
         <Grid IsVisible="{Binding Experience.IsStatusVisible}">
             <controls:ThemeArtworkImage Source="{DynamicResource ThemeBackgroundImage}"
-                                        Aspect="AspectFill" InputTransparent="True">
+                                        Aspect="AspectFill" InputTransparent="True" />
+            <controls:ThemeArtworkImage Source="{DynamicResource ThemeBlurredBackgroundImage}"
+                                        Aspect="AspectFill" InputTransparent="True"
+                                        IsVisible="False">
                 <controls:ThemeArtworkImage.Triggers>
                     <DataTrigger TargetType="controls:ThemeArtworkImage"
                                  Binding="{Binding IsOccasionStep}" Value="True">
-                        <Setter Property="Source" Value="{DynamicResource ThemeBlurredBackgroundImage}" />
+                        <Setter Property="IsVisible" Value="True" />
                     </DataTrigger>
                     <DataTrigger TargetType="controls:ThemeArtworkImage"
                                  Binding="{Binding IsMoodStep}" Value="True">
-                        <Setter Property="Source" Value="{DynamicResource ThemeBlurredBackgroundImage}" />
+                        <Setter Property="IsVisible" Value="True" />
                     </DataTrigger>
                 </controls:ThemeArtworkImage.Triggers>
             </controls:ThemeArtworkImage>
@@ -109,7 +93,15 @@
             </BoxView>
 
             <Grid x:Name="WizardLayout" Padding="22,20,22,18" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+                <Grid>
                 <VerticalStackLayout x:Name="WizardHeader" Spacing="5">
+                    <VerticalStackLayout.Triggers>
+                        <DataTrigger TargetType="VerticalStackLayout"
+                                     Binding="{Binding Source={x:Reference Page}, Path=Preparation.IsActive, x:DataType=views:MainPage}"
+                                     Value="True">
+                            <Setter Property="IsVisible" Value="False" />
+                        </DataTrigger>
+                    </VerticalStackLayout.Triggers>
                     <Grid ColumnDefinitions="*,Auto">
                         <VerticalStackLayout Spacing="1">
                             <Label x:Name="WizardBrand" Text="Unfold" FontSize="28" FontAttributes="Bold"
@@ -149,6 +141,40 @@
                     <Label x:Name="WizardStepDescription" Text="{Binding StepDescription}" FontSize="14"
                            TextColor="{DynamicResource TextSecondaryColor}" />
                 </VerticalStackLayout>
+                <VerticalStackLayout x:Name="PreparationHeader" Spacing="5"
+                                     BindingContext="{Binding Source={x:Reference Page}, Path=Preparation, x:DataType=views:MainPage}"
+                                     x:DataType="vm:PrepareExperienceViewModel"
+                                     IsVisible="{Binding IsActive}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <VerticalStackLayout Spacing="1">
+                            <Label x:Name="PreparationBrand" Text="Unfold" FontSize="28" FontAttributes="Bold"
+                                   TextColor="{DynamicResource TextPrimaryColor}" />
+                            <Label x:Name="PreparationTagline" Text="Every gift has a story."
+                                   TextColor="{DynamicResource TextSecondaryColor}" />
+                        </VerticalStackLayout>
+                        <Border Grid.Column="1" Padding="10,5" VerticalOptions="Center"
+                                BackgroundColor="{DynamicResource SecondaryColor}"
+                                Stroke="{DynamicResource AccentColor}" StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12">
+                            <Label Text="{Binding ProgressText}" FontSize="12" FontAttributes="Bold"
+                                   TextColor="{DynamicResource TextPrimaryColor}" />
+                        </Border>
+                    </Grid>
+                    <FlexLayout Direction="Row" AlignItems="Center"
+                                SemanticProperties.Description="{Binding ProgressText}">
+                        <Border FlexLayout.Grow="1" FlexLayout.Basis="0" HeightRequest="6" Margin="0,3,5,3"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 3"
+                                BackgroundColor="{DynamicResource AccentColor}" />
+                        <Border FlexLayout.Grow="1" FlexLayout.Basis="0" HeightRequest="6" Margin="0,3,5,3"
+                                StrokeThickness="0" StrokeShape="RoundRectangle 3"
+                                BackgroundColor="{DynamicResource AccentColor}" />
+                    </FlexLayout>
+                    <Label x:Name="PreparationStepTitle" Text="{Binding StepTitle}" FontSize="25" FontAttributes="Bold"
+                           TextColor="{DynamicResource TextPrimaryColor}" />
+                    <Label x:Name="PreparationStepDescription" Text="{Binding StepDescription}" FontSize="14"
+                           TextColor="{DynamicResource TextSecondaryColor}" />
+                </VerticalStackLayout>
+                </Grid>
 
                 <Grid Grid.Row="1" IsClippedToBounds="True">
                 <ScrollView x:Name="WizardContent">
@@ -162,7 +188,7 @@
                                              BindableLayout.ItemTemplate="{StaticResource ExperienceChoiceTemplate}" />
 
                         <VerticalStackLayout IsVisible="{Binding IsVideoStep}" Spacing="16">
-                            <Label Text="Kies een video voor dit cadeau"
+                            <Label Text="Kies een video voor jouw verhaal"
                                    FontSize="16" FontAttributes="Bold"
                                    TextColor="{DynamicResource TextPrimaryColor}" />
                             <Picker x:Name="VideoPicker" Title="Kies een video"
@@ -179,6 +205,8 @@
                                         IsVisible="{Binding Experience.SelectedVideo.IsImported}"
                                         IsEnabled="{Binding Experience.CanManageOwnVideo}" />
                             </Grid>
+                            <Label Text="Maximaal 250 MB per video." FontSize="13"
+                                   TextColor="{DynamicResource TextSecondaryColor}" />
                             <Button Text="Verwijderen"
                                     Clicked="OnDeleteVideoClicked"
                                     IsVisible="{Binding Experience.SelectedVideo.IsImported}"
@@ -190,7 +218,7 @@
                                 <ProgressBar Progress="{Binding Experience.ImportProgress}"
                                              ProgressColor="{DynamicResource AccentColor}" />
                                 <ActivityIndicator IsRunning="{Binding Experience.IsImporting}" />
-                                <Button Text="Import annuleren" Clicked="OnCancelImportClicked" />
+                                <Button Text="Toevoegen annuleren" Clicked="OnCancelImportClicked" />
                             </VerticalStackLayout>
                             <VerticalStackLayout IsVisible="{Binding Experience.IsSelectedVideoPrepared}"
                                                  Spacing="8">
@@ -236,45 +264,20 @@
                                     AutoSize="TextChanges" MinimumHeightRequest="120" />
                         </VerticalStackLayout>
 
-                        <VerticalStackLayout IsVisible="{Binding IsDeviceStep}" Spacing="18">
-                            <Border Padding="18" StrokeShape="RoundRectangle 20"
-                                    BackgroundColor="{DynamicResource MenuSurfaceColor}">
-                                <VerticalStackLayout Spacing="12">
-                                    <Label Text="JOUW APPARAAT" FontAttributes="Bold"
-                                           TextColor="{DynamicResource TextSecondaryColor}" />
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                        <Ellipse WidthRequest="14" HeightRequest="14"
-                                                 VerticalOptions="Center">
-                                            <Ellipse.Triggers>
-                                                <DataTrigger TargetType="Ellipse"
-                                                             Binding="{Binding Experience.IsConnected}"
-                                                             Value="True">
-                                                    <Setter Property="Fill"
-                                                            Value="{DynamicResource ConnectedStatusColor}" />
-                                                </DataTrigger>
-                                                <DataTrigger TargetType="Ellipse"
-                                                             Binding="{Binding Experience.IsConnected}"
-                                                             Value="False">
-                                                    <Setter Property="Fill"
-                                                            Value="{DynamicResource DisconnectedStatusColor}" />
-                                                </DataTrigger>
-                                            </Ellipse.Triggers>
-                                        </Ellipse>
-                                        <Label Grid.Column="1"
-                                               Text="{Binding Experience.ConnectionStatus}"
-                                               FontSize="17" VerticalOptions="Center"
-                                               TextColor="{DynamicResource TextPrimaryColor}" />
-                                    </Grid>
-                                    <Button Text="{Binding Experience.DeviceButtonText}"
-                                            Clicked="OnChooseDeviceClicked"
-                                            IsEnabled="{Binding Experience.CanSelectVideo}" />
-                                </VerticalStackLayout>
-                            </Border>
-                            <Label Text="Het apparaat activeert de onthulling wanneer de doos opengaat."
-                                   TextColor="{DynamicResource TextSecondaryColor}" />
-                        </VerticalStackLayout>
-
                         <VerticalStackLayout IsVisible="{Binding IsSummaryStep}" Spacing="14">
+                            <Entry x:Name="ExperienceNameEntry" Text="{Binding ExperienceName, Mode=TwoWay}"
+                                   Placeholder="Naam van je verhaal"
+                                   TextColor="{DynamicResource TextPrimaryColor}"
+                                   PlaceholderColor="{DynamicResource TextSecondaryColor}"
+                                   BackgroundColor="{DynamicResource MenuSurfaceColor}">
+                                <Entry.Triggers>
+                                    <DataTrigger TargetType="Entry"
+                                                 Binding="{Binding Source={x:Reference Page}, Path=Preparation.IsActive, x:DataType=views:MainPage}"
+                                                 Value="True">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </DataTrigger>
+                                </Entry.Triggers>
+                            </Entry>
                             <Border Padding="0" StrokeShape="RoundRectangle 20"
                                     BackgroundColor="{DynamicResource MenuSurfaceColor}">
                                 <Border.GestureRecognizers>
@@ -295,31 +298,24 @@
                                                      BackgroundColor="{DynamicResource TransparentColor}"
                                                      InputTransparent="True" />
                                         </Grid>
-                                        <VerticalStackLayout x:Name="SummaryPreviewText" Padding="24" Spacing="10"
-                                                             VerticalOptions="Center"
-                                                             InputTransparent="True">
-                                            <Label Text="{Binding Experience.SelectedTheme.Title}"
-                                                   FontSize="13" FontAttributes="Bold"
-                                                   CharacterSpacing="2"
-                                                   HorizontalTextAlignment="Center"
-                                                   TextColor="{DynamicResource AccentColor}" />
-                                            <BoxView Color="{DynamicResource AccentColor}"
-                                                     HeightRequest="2" WidthRequest="48"
-                                                     HorizontalOptions="Center" />
-                                            <Label x:Name="SummaryPreviewTitle" Text="{Binding Experience.EndingTitle}"
-                                                   FontSize="26" FontAttributes="Bold"
-                                                   HorizontalTextAlignment="Center"
-                                                   LineBreakMode="TailTruncation" MaxLines="2"
-                                                   TextColor="{DynamicResource TextPrimaryColor}" />
-                                            <Label x:Name="SummaryPreviewMessage" Text="{Binding Experience.EndingMessage}"
-                                                   FontSize="15" HorizontalTextAlignment="Center"
-                                                   LineBreakMode="TailTruncation" MaxLines="3"
-                                                   TextColor="{DynamicResource TextSecondaryColor}" />
-                                            <Label Text="Tik om op volledig scherm te bekijken"
-                                                   FontSize="11" CharacterSpacing="1"
-                                                   HorizontalTextAlignment="Center"
-                                                   TextColor="{DynamicResource AccentColor}" />
-                                        </VerticalStackLayout>
+                                        <Grid RowDefinitions="85*,15*" InputTransparent="True">
+                                            <VerticalStackLayout x:Name="SummaryPreviewText" Padding="24" Spacing="10"
+                                                                 VerticalOptions="Center">
+                                                <Label x:Name="SummaryPreviewTitle" Text="{Binding Experience.EndingTitle}"
+                                                       FontSize="26" FontAttributes="Bold"
+                                                       HorizontalTextAlignment="Center"
+                                                       LineBreakMode="TailTruncation" MaxLines="2"
+                                                       TextColor="{DynamicResource TextPrimaryColor}" />
+                                                <Label x:Name="SummaryPreviewMessage" Text="{Binding Experience.EndingMessage}"
+                                                       FontSize="15" HorizontalTextAlignment="Center"
+                                                       LineBreakMode="TailTruncation" MaxLines="3"
+                                                       TextColor="{DynamicResource TextSecondaryColor}" />
+                                                <Label Text="Tik om je verhaal op volledig scherm te bekijken"
+                                                       FontSize="11" CharacterSpacing="1"
+                                                       HorizontalTextAlignment="Center"
+                                                       TextColor="{DynamicResource AccentColor}" />
+                                            </VerticalStackLayout>
+                                        </Grid>
                                     </Grid>
                                     <VerticalStackLayout Grid.Row="1" Padding="18" Spacing="12">
                                         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
@@ -346,12 +342,13 @@
                                                 <Label Text="{Binding Experience.EndingMessage}"
                                                        TextColor="{DynamicResource TextSecondaryColor}" />
                                             </VerticalStackLayout>
-                                            <Label Grid.Row="4" Text="Apparaat" FontAttributes="Bold"
+                                            <Label Grid.Row="4" Text="Unfold Box" FontAttributes="Bold"
+                                                   IsVisible="{Binding Source={x:Reference Page}, Path=Preparation.IsActive, x:DataType=views:MainPage}"
                                                    TextColor="{DynamicResource TextSecondaryColor}" />
-                                            <Label Grid.Row="4" Grid.Column="1"
-                                                   Text="{Binding Experience.ConnectionStatus}"
+                                            <Label Grid.Row="4" Grid.Column="1" Text="{Binding Experience.ConnectionStatus}"
+                                                   IsVisible="{Binding Source={x:Reference Page}, Path=Preparation.IsActive, x:DataType=views:MainPage}"
                                                    TextColor="{DynamicResource TextPrimaryColor}" />
-                                            <Label Grid.Row="5" Text="Oriëntatie" FontAttributes="Bold"
+                                            <Label Grid.Row="5" Text="Schermrichting" FontAttributes="Bold"
                                                    TextColor="{DynamicResource TextSecondaryColor}" />
                                             <Label Grid.Row="5" Grid.Column="1"
                                                    Text="{Binding Experience.SelectedPlaybackOrientation, Converter={StaticResource PlaybackOrientationConverter}}"
@@ -366,16 +363,26 @@
                 </Grid>
 
                 <VerticalStackLayout Grid.Row="2" Spacing="8">
+                    <VerticalStackLayout.Triggers>
+                        <DataTrigger TargetType="VerticalStackLayout"
+                                     Binding="{Binding Source={x:Reference Page}, Path=Preparation.IsActive, x:DataType=views:MainPage}"
+                                     Value="True">
+                            <Setter Property="IsVisible" Value="False" />
+                        </DataTrigger>
+                    </VerticalStackLayout.Triggers>
                     <Label Text="{Binding ValidationMessage}"
                            IsVisible="{Binding HasValidationMessage}"
                            FontSize="13" HorizontalTextAlignment="Center"
                            TextColor="{DynamicResource HighlightColor}" />
-                    <Label Text="{Binding Experience.ReadyHint}"
-                           IsVisible="{Binding IsSummaryStep}"
-                           FontSize="13" HorizontalTextAlignment="Center"
-                           TextColor="{DynamicResource TextSecondaryColor}" />
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12"
                           MinimumHeightRequest="64">
+                        <Button Text="Annuleren"
+                                Clicked="OnCancelWizardClicked"
+                                IsVisible="{Binding IsOccasionStep}"
+                                BackgroundColor="Transparent"
+                                BorderColor="{DynamicResource AccentColor}"
+                                BorderWidth="2"
+                                TextColor="White" />
                         <Button Text="Terug"
                                 Command="{Binding PreviousStepCommand}"
                                 IsEnabled="{Binding CanGoBack}"
@@ -399,13 +406,35 @@
                                 <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
                             </Button.Shadow>
                         </Button>
-                        <Button Grid.Column="1" Text="KLAAR VOOR UITPAKKEN"
+                        <Button Grid.Column="1" Text="Opslaan"
                                 Style="{StaticResource WizardPrimaryButtonStyle}"
                                 FontSize="16" FontAttributes="Bold"
-                                Command="{Binding Experience.SetReadyForBoxingCommand}"
-                                IsEnabled="{Binding CanStartExperience}"
+                                Clicked="OnSaveExperienceClicked"
+                                IsEnabled="{Binding CanSave}"
                                 IsVisible="{Binding IsSummaryStep}"
                                 LineBreakMode="WordWrap">
+                            <Button.Shadow>
+                                <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
+                            </Button.Shadow>
+                        </Button>
+                    </Grid>
+                </VerticalStackLayout>
+                <VerticalStackLayout Grid.Row="2" Spacing="8"
+                                     IsVisible="{Binding Source={x:Reference Page}, Path=Preparation.IsActive, x:DataType=views:MainPage}">
+                    <Label Text="{Binding Experience.ReadyHint}" FontSize="13"
+                           HorizontalTextAlignment="Center"
+                           TextColor="{DynamicResource TextSecondaryColor}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" MinimumHeightRequest="64">
+                        <Button Text="Terug" Clicked="OnPreparationBackClicked"
+                                BackgroundColor="Transparent" BorderColor="{DynamicResource AccentColor}"
+                                BorderWidth="2" TextColor="White">
+                            <Button.Shadow>
+                                <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
+                            </Button.Shadow>
+                        </Button>
+                        <Button Grid.Column="1" Text="Klaarzetten"
+                                Command="{Binding Experience.SetReadyForBoxingCommand}"
+                                Style="{StaticResource WizardPrimaryButtonStyle}">
                             <Button.Shadow>
                                 <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
                             </Button.Shadow>
@@ -438,11 +467,19 @@
             VerticalOptions="Start"
             IsVisible="{Binding Experience.IsEndingCloseVisible}"
             Command="{Binding Experience.CancelReadyCommand}"
-            SemanticProperties.Description="Sluit de verrassing en ga terug naar de instellingen" />
+            SemanticProperties.Description="Sluit het verhaal" />
+
+        <Grid IsVisible="{Binding IsEndingPreviewVisible}"
+              BackgroundColor="{DynamicResource PlaybackBackgroundColor}">
+            <views:EndingScreenView BindingContext="{Binding PreviewExperience}"
+                                    CropOrientation="{Binding Experience.SelectedPlaybackOrientation, Source={RelativeSource AncestorType={x:Type vm:ExperienceWizardViewModel}}, x:DataType=vm:ExperienceWizardViewModel}"
+                                    HorizontalOptions="Fill" VerticalOptions="Fill" />
+        </Grid>
 
         <ContentView
             x:Name="VideoHost"
-            IsVisible="{Binding Experience.IsVideoVisible}"
+            IsVisible="{Binding IsFullscreenVideoVisible}"
+            BackgroundColor="{DynamicResource PlaybackBackgroundColor}"
             HorizontalOptions="Fill"
             VerticalOptions="Fill" />
 
@@ -452,6 +489,14 @@
             <Grid.GestureRecognizers>
                 <TapGestureRecognizer Command="{Binding Experience.CancelReadyCommand}" />
             </Grid.GestureRecognizers>
+            <VerticalStackLayout x:Name="ReadyMessage" IsVisible="False"
+                                 HorizontalOptions="Center" VerticalOptions="Center"
+                                 Padding="24" Spacing="8" InputTransparent="True">
+                <Label Text="Voorbereiding geslaagd" FontSize="24" FontAttributes="Bold"
+                       HorizontalTextAlignment="Center" TextColor="White" />
+                <Label Text="Plaats mij in de Unfold Box" FontSize="18"
+                       HorizontalTextAlignment="Center" TextColor="White" />
+            </VerticalStackLayout>
         </Grid>
 
         <Grid BackgroundColor="{DynamicResource TransparentColor}"
@@ -475,13 +520,9 @@
             VerticalOptions="Start"
             IsVisible="{Binding Experience.IsVideoCloseVisible}"
             Command="{Binding Experience.CancelReadyCommand}"
-            SemanticProperties.Description="Sluit de video en ga terug naar de instellingen" />
+            SemanticProperties.Description="Stop het afspelen" />
 
-        <Grid IsVisible="{Binding IsEndingPreviewVisible}">
-            <views:EndingScreenView BindingContext="{Binding PreviewExperience}"
-                                    CropOrientation="{Binding Experience.SelectedPlaybackOrientation, Source={RelativeSource AncestorType={x:Type vm:ExperienceWizardViewModel}}, x:DataType=vm:ExperienceWizardViewModel}"
-                                    HorizontalOptions="Fill" VerticalOptions="Fill" />
-            <Button
+        <Button
                 Text="&#x2715;"
                 FontSize="24"
                 TextColor="{DynamicResource TextPrimaryColor}"
@@ -493,8 +534,20 @@
                 Margin="16,40,16,16"
                 HorizontalOptions="End"
                 VerticalOptions="Start"
+                IsVisible="{Binding IsEndingPreviewVisible}"
                 Command="{Binding CloseEndingPreviewCommand}"
                 SemanticProperties.Description="Voorbeeld sluiten en terug naar samenvatting" />
+        <Grid x:Name="PreparationOverlay" IsVisible="False"
+              BackgroundColor="{DynamicResource PlaybackBackgroundColor}">
+            <controls:ThemeArtworkImage Source="{DynamicResource ThemeBackgroundImage}"
+                                        Aspect="AspectFill" InputTransparent="True" />
+            <BoxView Color="{DynamicResource OverlayColor}" Opacity="0.55"
+                     BackgroundColor="{DynamicResource TransparentColor}" InputTransparent="True" />
+            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12">
+                <ActivityIndicator IsRunning="{Binding Source={x:Reference PreparationOverlay}, Path=IsVisible, x:DataType=Grid}" />
+                <Label Text="Je verhaal voorbereiden…" TextColor="White" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
         </Grid>
+        <controls:UnfoldDialog x:Name="DialogHost" />
     </Grid>
 </ContentPage>
