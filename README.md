@@ -235,7 +235,7 @@ De huidige BLE-identificatie is:
 
 | Onderdeel | Waarde |
 |---|---|
-| Apparaatnaam | `ChristmasBox` |
+| Apparaatnaam | `Unfold Box` |
 | Service-UUID | `09339724-f7dc-4a1e-a77d-0918459e7a24` |
 | Event-characteristic-UUID | `1743902b-4379-4c3b-b221-6b7bb74d76b2` |
 
@@ -253,7 +253,7 @@ uploading**. `Hash of data verified` bevestigt dat de geschreven data is
 gecontroleerd.
 
 **Naar de ESP32:** de gecompileerde testfirmware hieronder. Die adverteert
-als `ChristmasBox` en verstuurt iedere 5 seconden de byte `1`. Er wordt geen
+als `Unfold Box` en verstuurt iedere 5 seconden de byte `1`. Er wordt geen
 sensor uitgelezen.
 
 **Naar de telefoon:** niets bij deze Arduino-upload; de Android-app wordt
@@ -267,17 +267,17 @@ afzonderlijk geïnstalleerd in stap 3.
 
 BLECharacteristic* eventCharacteristic;
 
-class ChristmasBoxServerCallbacks : public BLEServerCallbacks {
+class UnfoldServerCallbacks : public BLEServerCallbacks {
   void onDisconnect(BLEServer* server) override {
     BLEDevice::startAdvertising();
   }
 };
 
 void setup() {
-  BLEDevice::init("ChristmasBox");
+  BLEDevice::init("Unfold Box");
 
   BLEServer* server = BLEDevice::createServer();
-  server->setCallbacks(new ChristmasBoxServerCallbacks());
+  server->setCallbacks(new UnfoldServerCallbacks());
   BLEService* service = server->createService(
     "09339724-f7dc-4a1e-a77d-0918459e7a24"
   );
@@ -399,7 +399,7 @@ hierbij geen nieuwe firmware of app geïnstalleerd.
 ### Apparaatkeuze en herverbinden
 
 De app selecteert niet langer automatisch het eerste apparaat met de naam
-`ChristmasBox`. [DeviceSelectionPage](ChristmasBox/Views/DeviceSelectionPage.xaml)
+`Unfold Box`. [DeviceSelectionPage](ChristmasBox/Views/DeviceSelectionPage.xaml)
 toont compatibele BLE-advertenties met naam, apparaat-ID en indicatieve
 signaalsterkte. Apparaten met dezelfde naam blijven afzonderlijk selecteerbaar.
 Een naamloos apparaat krijgt een naam op basis van zijn korte ID.
@@ -736,9 +736,9 @@ ook eventuele balken rond fullscreen video blijven zwart, onafhankelijk van het 
    geen gebruikersbranding; een brede technische rename is niet nodig voor de migratie.
 4. De lokale catalogus en mappen `imported-videos` en `packaged-videos` blijven
    ongewijzigd. Een in-place update behoudt eigen video's; er is geen bestandscopy-migratie nodig.
-5. De firmware mag nog steeds `ChristmasBox` adverteren. De service-UUID,
+5. Oudere firmware kan nog `ChristmasBox` adverteren; nieuwe firmware adverteert `Unfold Box`. De app filtert niet op naam, dus beide blijven vindbaar. De service-UUID,
    characteristic-UUID en bytes `1 = OPEN`, `2 = CLOSE` zijn ongewijzigd.
-   Een hardware-advertisingnaam kan daardoor nog zichtbaar zijn in de apparatenlijst.
+   Een oude hardware-advertisingnaam kan daardoor nog zichtbaar zijn in de apparatenlijst.
 6. De nieuwe themakeuze gebruikt een nieuwe Preferences-key, zonder andere
    appgegevens te veranderen. Het app-pictogram en splashscreen gebruiken het
    Unfold-artwork. De Android-icoonverwijzingen zijn `@mipmap/unfold_icon` en
@@ -896,9 +896,9 @@ te werken.
 - **`Compiling sketch` blijft zichtbaar:** de eerste compilatie kan enkele
   minuten duren. Het vinkje compileert alleen; de pijl compileert én uploadt.
   Controleer de uitvoer op een fout als het niet verdergaat.
-- **App vindt `ChristmasBox` niet:** controleer of de upload voltooid is,
+- **App vindt `Unfold Box` niet:** controleer of de upload voltooid is,
   Bluetooth en de permissies aanstaan en de ESP32 stroom krijgt. Druk kort op
   **RESET** en probeer opnieuw; dit hielp bij de uitgevoerde test. Met
-  **nRF Connect for Mobile** kun je controleren of `ChristmasBox` of de
+  **nRF Connect for Mobile** kun je controleren of `Unfold Box` of de
   service-UUID zichtbaar is. De melding in de app kan ook verschijnen als
   verbinden na het vinden van een apparaat mislukt.
