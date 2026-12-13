@@ -12,6 +12,18 @@ namespace ChristmasBox.Tests;
 public sealed class PlaybackControlsTests
 {
     [Theory]
+    [InlineData(0, 15, 8)]
+    [InlineData(7, 15, 8)]
+    [InlineData(8, 15, 8)]
+    [InlineData(12, 15, 12)]
+    [InlineData(0, 16, 8)]
+    [InlineData(0, 1, 1)]
+    public void UnboxingVolumeIsAtLeastHalfAndNeverReduced(int current, int maximum, int expected)
+    {
+        Assert.Equal(expected, MainViewModel.GetUnboxingVolume(current, maximum));
+    }
+
+    [Theory]
     [InlineData(PlaybackOrientation.Portrait, "Staand")]
     [InlineData(PlaybackOrientation.Landscape, "Liggend")]
     public void PlaybackOrientationDisplaysInDutch(PlaybackOrientation orientation, string expected)
@@ -19,6 +31,102 @@ public sealed class PlaybackControlsTests
         var converter = new PlaybackOrientationConverter();
 
         Assert.Equal(expected, converter.Convert(orientation, typeof(string), null, CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 0, PlaybackOrientation.Landscape)]
+    [InlineData(1920, 1080, 90, PlaybackOrientation.Portrait)]
+    [InlineData(1080, 1920, 270, PlaybackOrientation.Landscape)]
+    [InlineData(1080, 1920, 180, PlaybackOrientation.Portrait)]
+    [InlineData(1000, 1000, 90, null)]
+    public void VideoOrientationAccountsForRotation(int width, int height, int rotation, PlaybackOrientation? expected)
+    {
+        Assert.Equal(expected, VideoCatalogService.DetermineOrientation(width, height, rotation));
+    }
+
+    [Theory]
+    [InlineData(0, 1080, 0)]
+    [InlineData(1920, 1080, 45)]
+    public void InvalidVideoDimensionsOrRotationAreRejected(int width, int height, int rotation)
+    {
+        Assert.Throws<InvalidDataException>(() => VideoCatalogService.DetermineOrientation(width, height, rotation));
+    }
+
+    [Fact]
+    public async Task VideoDetectionSelectsOrientationAndBlocksWizardUntilComplete()
+    {
+        var metadata = new TaskCompletionSource<PlaybackOrientation?>();
+        var videos = new Mock<IVideoCatalogService>();
+        videos.Setup(service => service.GetOrientationAsync("video.mp4")).Returns(metadata.Task);
+        var manager = CreateThemeManager();
+        var model = new MainViewModel(Mock.Of<IBluetoothService>(), videos.Object, manager);
+        var wizard = new ExperienceWizardViewModel(model, manager, new ThemeRegistry()) { CurrentStep = WizardStep.Video };
+        var video = new VideoOption("Gift", "gift.mp4", true);
+        model.SelectedVideo = video;
+
+        var detection = model.DetectVideoOrientationAsync(video, () => Task.FromResult<string?>("video.mp4"), _ => { });
+        Assert.True(model.IsDetectingVideoOrientation);
+        Assert.False(model.CanManageOwnVideo);
+        Assert.False(wizard.CanGoNext);
+        metadata.SetResult(PlaybackOrientation.Landscape);
+        await detection;
+
+        Assert.False(model.IsDetectingVideoOrientation);
+        Assert.True(model.CanManageOwnVideo);
+        Assert.True(wizard.CanGoNext);
+        Assert.Equal(PlaybackOrientation.Landscape, model.SelectedPlaybackOrientation);
+        wizard.CurrentStep = WizardStep.Summary;
+        wizard.ExperienceName = "Gift";
+        Assert.Equal(PlaybackOrientation.Landscape, wizard.CreateDefinition().PlaybackOrientation);
+    }
+
+    [Fact]
+    public async Task DetectionDoesNotOverrideManualChoiceOrANewerVideo()
+    {
+        var firstMetadata = new TaskCompletionSource<PlaybackOrientation?>();
+        var secondMetadata = new TaskCompletionSource<PlaybackOrientation?>();
+        var videos = new Mock<IVideoCatalogService>();
+        videos.Setup(service => service.GetOrientationAsync("first.mp4")).Returns(firstMetadata.Task);
+        videos.Setup(service => service.GetOrientationAsync("second.mp4")).Returns(secondMetadata.Task);
+        var model = new MainViewModel(Mock.Of<IBluetoothService>(), videos.Object, CreateThemeManager());
+        var first = new VideoOption("First", "first.mp4");
+        var second = new VideoOption("Second", "second.mp4");
+        model.SelectedVideo = first;
+        var firstDetection = model.DetectVideoOrientationAsync(first, () => Task.FromResult<string?>("first.mp4"), _ => { });
+        model.SelectedVideo = second;
+        var secondDetection = model.DetectVideoOrientationAsync(second, () => Task.FromResult<string?>("second.mp4"), _ => { });
+
+        firstMetadata.SetResult(PlaybackOrientation.Landscape);
+        await firstDetection;
+        Assert.True(model.IsDetectingVideoOrientation);
+        model.SelectedPlaybackOrientation = PlaybackOrientation.Landscape;
+        secondMetadata.SetResult(PlaybackOrientation.Portrait);
+        await secondDetection;
+
+        Assert.False(model.IsDetectingVideoOrientation);
+        Assert.Equal(PlaybackOrientation.Landscape, model.SelectedPlaybackOrientation);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SquareVideoOrMetadataFailureAsksForManualOrientation(bool square)
+    {
+        var videos = new Mock<IVideoCatalogService>();
+        videos.Setup(service => service.GetOrientationAsync("video.mp4")).Returns(square
+            ? Task.FromResult<PlaybackOrientation?>(null)
+            : Task.FromException<PlaybackOrientation?>(new InvalidDataException("Metadata ontbreekt.")));
+        var model = new MainViewModel(Mock.Of<IBluetoothService>(), videos.Object, CreateThemeManager())
+        {
+            SelectedVideo = new VideoOption("Gift", "gift.mp4"),
+            SelectedPlaybackOrientation = PlaybackOrientation.Landscape
+        };
+
+        await model.DetectVideoOrientationAsync(model.SelectedVideo, () => Task.FromResult<string?>("video.mp4"), _ => { });
+
+        Assert.False(model.IsDetectingVideoOrientation);
+        Assert.Equal(PlaybackOrientation.Landscape, model.SelectedPlaybackOrientation);
+        Assert.Contains("Kies zelf een schermrichting", model.StatusText);
     }
 
     [Fact]

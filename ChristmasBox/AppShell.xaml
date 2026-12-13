@@ -14,6 +14,16 @@
 
     <ShellContent
         Title="Start"
+        ContentTemplate="{DataTemplate views:ExperiencesPage}"
+        Route="ExperiencesPage" />
+
+    <ShellContent
+        Title="Verhaal"
+        ContentTemplate="{DataTemplate views:ExperienceDetailPage}"
+        Route="ExperienceDetailPage" />
+
+    <ShellContent
+        Title="Verhaal"
         ContentTemplate="{DataTemplate views:MainPage}"
         Route="MainPage" />
 

@@ -35,8 +35,12 @@ public static class MauiProgram
 		builder.Services.AddSingleton<IPreferences>(_ => Preferences.Default);
 		builder.Services.AddSingleton<ThemeRegistry>();
 		builder.Services.AddSingleton<ThemeManager>();
+		builder.Services.AddSingleton(_ => new ExperienceRepository(FileSystem.AppDataDirectory));
 		builder.Services.AddSingleton<WelcomeViewModel>();
 		builder.Services.AddSingleton<WelcomePage>();
+		builder.Services.AddSingleton<ExperiencesViewModel>();
+		builder.Services.AddSingleton<ExperiencesPage>();
+		builder.Services.AddSingleton<ExperienceDetailPage>();
 		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddSingleton<ExperienceWizardViewModel>();
 		builder.Services.AddSingleton<MainPage>();

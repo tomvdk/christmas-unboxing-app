@@ -109,6 +109,47 @@ public sealed class ImportedVideoStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task VideoExactlyAtSizeLimitIsImported()
+    {
+        var store = CreateStore();
+        using var source = new SizedStream(250_000_000, canSeek: true);
+
+        var video = await store.ImportAsync(source, "Cadeau", Array.Empty<string>());
+
+        Assert.Equal(250_000_000, new FileInfo(store.GetPath(video)).Length);
+        Assert.Equal(video, Assert.Single(await store.LoadAsync()));
+    }
+
+    [Fact]
+    public async Task OversizedSeekableVideoIsRejectedBeforeCopying()
+    {
+        var store = CreateStore();
+        using var source = new SizedStream(250_000_001, canSeek: true);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            store.ImportAsync(source, "Cadeau", Array.Empty<string>()));
+
+        Assert.Contains("250 MB", error.Message);
+        Assert.Equal(0, source.Position);
+        Assert.Empty(Directory.GetFiles(_directory));
+        Assert.Empty(await store.LoadAsync());
+    }
+
+    [Fact]
+    public async Task OversizedUnknownLengthVideoIsRejectedAndRemoved()
+    {
+        var store = CreateStore();
+        using var source = new SizedStream(250_000_001, canSeek: false);
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            store.ImportAsync(source, "Cadeau", Array.Empty<string>()));
+
+        Assert.Contains("250 MB", error.Message);
+        Assert.Empty(Directory.GetFiles(_directory));
+        Assert.Empty(await store.LoadAsync());
+    }
+
+    [Fact]
     public async Task DuplicateDisplayNamesAreRejectedBeforeCopying()
     {
         var store = CreateStore();
@@ -178,6 +219,42 @@ public sealed class ImportedVideoStoreTests : IDisposable
     {
         public override bool CanSeek => false;
         public override long Length => throw new NotSupportedException();
+    }
+
+    private sealed class SizedStream(long size, bool canSeek) : Stream
+    {
+        private long _position;
+        public override bool CanRead => true;
+        public override bool CanSeek => canSeek;
+        public override bool CanWrite => false;
+        public override long Length => canSeek ? size : throw new NotSupportedException();
+        public override long Position
+        {
+            get => _position;
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            ReadBytes(buffer.AsSpan(offset, count));
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return ValueTask.FromResult(ReadBytes(buffer.Span));
+        }
+
+        private int ReadBytes(Span<byte> buffer)
+        {
+            var count = (int)Math.Min(buffer.Length, size - _position);
+            buffer[..count].Clear();
+            _position += count;
+            return count;
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     public void Dispose()

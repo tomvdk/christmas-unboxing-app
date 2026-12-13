@@ -3,6 +3,7 @@ using ChristmasBox.Models;
 using ChristmasBox.Services;
 using ChristmasBox.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Maui.Controls;
 using Microsoft.Maui.Storage;
 using Moq;
 
@@ -47,18 +48,17 @@ public sealed class ExperienceWizardViewModelTests
         var experience = new MainViewModel(
             Mock.Of<IBluetoothService>(), Mock.Of<IVideoCatalogService>(), themeManager);
         var wizard = new ExperienceWizardViewModel(
-            experience, themeManager, registry, preferences.Object,
-            NullLogger<ExperienceWizardViewModel>.Instance);
+            experience, themeManager, registry);
         var changed = new List<string?>();
         wizard.ProgressSegments[1].PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        Assert.Equal(new[] { true, false, false, false, false, false },
+        Assert.Equal(new[] { true, false, false, false, false },
             wizard.ProgressSegments.Select(segment => segment.IsReached));
         wizard.NextStepCommand.Execute(null);
-        Assert.Equal(new[] { true, true, false, false, false, false },
+        Assert.Equal(new[] { true, true, false, false, false },
             wizard.ProgressSegments.Select(segment => segment.IsReached));
         wizard.PreviousStepCommand.Execute(null);
-        Assert.Equal(new[] { true, false, false, false, false, false },
+        Assert.Equal(new[] { true, false, false, false, false },
             wizard.ProgressSegments.Select(segment => segment.IsReached));
         Assert.Equal(new[] { "IsReached", "IsReached" }, changed);
 
@@ -67,7 +67,7 @@ public sealed class ExperienceWizardViewModelTests
     }
 
     [Fact]
-    public void WizardRequiresVideoAndConnectionAndKeepsSelectionsWhenGoingBack()
+    public void WizardRequiresVideoButNotConnectionAndKeepsSelectionsWhenGoingBack()
     {
         var savedPreferences = new Dictionary<string, string>();
         var preferences = CreatePreferences(savedPreferences);
@@ -78,8 +78,7 @@ public sealed class ExperienceWizardViewModelTests
             Mock.Of<IVideoCatalogService>(),
             themeManager);
         var wizard = new ExperienceWizardViewModel(
-            experience, themeManager, registry, preferences.Object,
-            NullLogger<ExperienceWizardViewModel>.Instance);
+            experience, themeManager, registry);
 
         Assert.False(wizard.PreviousStepCommand.CanExecute(null));
         wizard.HandleBack();
@@ -102,23 +101,18 @@ public sealed class ExperienceWizardViewModelTests
         experience.EndingTitle = "A special day";
         experience.EndingMessage = "A message just for you.";
         wizard.NextStepCommand.Execute(null);
-        Assert.Equal(WizardStep.Device, wizard.CurrentStep);
-        Assert.Equal("Samenvatting", wizard.NextButtonText);
-        Assert.Equal("A special day", savedPreferences["unfold.experience.endingTitle"]);
-        Assert.Equal("A message just for you.", savedPreferences["unfold.experience.endingMessage"]);
-        Assert.False(wizard.NextStepCommand.CanExecute(null));
-        wizard.NextStepCommand.Execute(null);
-        Assert.Equal(WizardStep.Device, wizard.CurrentStep);
-
-        experience.IsConnected = true;
-        wizard.NextStepCommand.Execute(null);
         Assert.Equal(WizardStep.Summary, wizard.CurrentStep);
+        Assert.False(wizard.CanSave);
+        wizard.ExperienceName = "For you";
+        Assert.True(wizard.CanSave);
+        var saved = wizard.CreateDefinition();
+        Assert.Equal("A special day", saved.EndingTitle);
+        Assert.Equal("A message just for you.", saved.EndingMessage);
+        Assert.False(experience.IsConnected);
         Assert.False(wizard.NextStepCommand.CanExecute(null));
         wizard.NextStepCommand.Execute(null);
         Assert.Equal(WizardStep.Summary, wizard.CurrentStep);
 
-        wizard.HandleBack();
-        Assert.Equal(WizardStep.Device, wizard.CurrentStep);
         wizard.HandleBack();
         Assert.Equal(WizardStep.PersonalMessage, wizard.CurrentStep);
         Assert.Same(video, experience.SelectedVideo);
@@ -126,7 +120,7 @@ public sealed class ExperienceWizardViewModelTests
     }
 
     [Fact]
-    public void SelectingMoodUpdatesThemeAndPersonalMessageRestoresFromPreferences()
+    public void SelectingMoodUpdatesThemeAndPreservesPersonalMessage()
     {
         var savedPreferences = new Dictionary<string, string>
         {
@@ -141,9 +135,9 @@ public sealed class ExperienceWizardViewModelTests
             Mock.Of<IBluetoothService>(),
             Mock.Of<IVideoCatalogService>(),
             themeManager);
-        var wizard = new ExperienceWizardViewModel(
-            experience, themeManager, registry, preferences.Object,
-            NullLogger<ExperienceWizardViewModel>.Instance);
+        experience.EndingTitle = "A surprise";
+        experience.EndingMessage = "Made with love.";
+        var wizard = new ExperienceWizardViewModel(experience, themeManager, registry);
 
         Assert.All(wizard.Occasions, choice =>
             Assert.Equal(registry.Get(choice.Theme.Category, registry.GetVariants(choice.Theme.Category)[0]).BackgroundImage,
@@ -165,6 +159,50 @@ public sealed class ExperienceWizardViewModelTests
     }
 
     [Fact]
+    public void WizardBackgroundFollowsMoodSelectionAndStepChanges()
+    {
+        var registry = new ThemeRegistry();
+        var manager = CreateThemeManager(registry, CreatePreferences(new Dictionary<string, string>()).Object);
+        var experience = new MainViewModel(
+            Mock.Of<IBluetoothService>(), Mock.Of<IVideoCatalogService>(), manager);
+        var wizard = new ExperienceWizardViewModel(experience, manager, registry);
+        wizard.CurrentStep = WizardStep.Mood;
+        var layout = new Grid { BindingContext = wizard };
+        manager.Initialize(layout.Resources);
+        var background = new Image();
+        background.SetDynamicResource(Image.SourceProperty, "ThemeBackgroundImage");
+        layout.Children.Add(background);
+        var blurredBackground = new Image { IsVisible = false };
+        blurredBackground.SetDynamicResource(Image.SourceProperty, "ThemeBlurredBackgroundImage");
+        foreach (var stepProperty in new[] { nameof(wizard.IsOccasionStep), nameof(wizard.IsMoodStep) })
+        {
+            var trigger = new DataTrigger(typeof(Image))
+            {
+                Binding = new Binding(stepProperty),
+                Value = true
+            };
+            trigger.Setters.Add(new Setter
+            {
+                Property = Image.IsVisibleProperty,
+                Value = true
+            });
+            blurredBackground.Triggers.Add(trigger);
+        }
+        layout.Children.Add(blurredBackground);
+
+        wizard.SelectChoiceCommand.Execute(wizard.Moods.Single(choice => choice.Theme.Variant == ThemeVariant.Magic));
+        Assert.True(blurredBackground.IsVisible);
+        Assert.Equal("theme_02_christmas_magic_blurred.png", Assert.IsType<FileImageSource>(blurredBackground.Source).File);
+        Assert.Equal("theme_02_christmas_magic.png", Assert.IsType<FileImageSource>(background.Source).File);
+
+        layout.BindingContext = null;
+        wizard.NextStepCommand.Execute(null);
+        layout.BindingContext = wizard;
+        Assert.False(blurredBackground.IsVisible);
+        Assert.Equal("theme_02_christmas_magic.png", Assert.IsType<FileImageSource>(background.Source).File);
+    }
+
+    [Fact]
     public void SummaryPreviewUsesTheSelectedThemeAndMessageAndCanBeClosed()
     {
         var preferences = CreatePreferences(new Dictionary<string, string>());
@@ -180,8 +218,7 @@ public sealed class ExperienceWizardViewModelTests
             EndingMessage = "A little surprise."
         };
         var wizard = new ExperienceWizardViewModel(
-            experience, themeManager, registry, preferences.Object,
-            NullLogger<ExperienceWizardViewModel>.Instance)
+            experience, themeManager, registry)
         {
             CurrentStep = WizardStep.Summary
         };
@@ -189,12 +226,29 @@ public sealed class ExperienceWizardViewModelTests
         wizard.ShowEndingPreviewCommand.Execute(null);
 
         Assert.True(wizard.IsEndingPreviewVisible);
+        Assert.True(wizard.IsPreviewVideoVisible);
+        Assert.True(wizard.IsFullscreenVideoVisible);
+        Assert.False(experience.IsReadyForBoxing);
         Assert.Equal(experience.SelectedTheme, wizard.PreviewExperience?.Theme);
         Assert.Equal("For you", wizard.PreviewExperience?.EndingTitle);
         Assert.Equal("A little surprise.", wizard.PreviewExperience?.EndingMessage);
 
+        wizard.CompletePreviewVideo();
+        Assert.True(wizard.IsEndingPreviewVisible);
+        Assert.False(wizard.IsPreviewVideoVisible);
+        Assert.False(wizard.IsFullscreenVideoVisible);
+        Assert.False(experience.IsEndingVisible);
+
         wizard.HandleBack();
         Assert.False(wizard.IsEndingPreviewVisible);
+        Assert.Equal(WizardStep.Summary, wizard.CurrentStep);
+
+        wizard.ShowEndingPreviewCommand.Execute(null);
+        Assert.True(wizard.IsPreviewVideoVisible);
+        wizard.HandleBack();
+        wizard.CompletePreviewVideo();
+        Assert.False(wizard.IsEndingPreviewVisible);
+        Assert.False(wizard.IsPreviewVideoVisible);
         Assert.Equal(WizardStep.Summary, wizard.CurrentStep);
 
         experience.IsReadyForBoxing = true;

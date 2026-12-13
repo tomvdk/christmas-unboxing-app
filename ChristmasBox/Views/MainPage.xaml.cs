@@ -18,16 +18,27 @@ public partial class MainPage : ContentPage
     private readonly ExperienceWizardViewModel _wizardViewModel;
     private readonly ILogger<MainPage> _logger;
     private readonly IVideoCatalogService _videoCatalogService;
+    private readonly ExperienceRepository _experienceRepository;
     private readonly IServiceProvider _services;
     private readonly SemaphoreSlim _videoPreparationLock = new(1, 1);
     private readonly SemaphoreSlim _confirmationLock = new(1, 1);
     private MediaElement? _videoPlayer;
     private MediaElement? _previewPlayer;
     private string? _preparedVideoFileName;
+    private string? _preparedVideoPath;
+    private VideoOption? _lastOrientationVideo;
     private bool _isActive;
     private bool _isMediaOpened;
     private bool _hasStartedForCurrentOpening;
+    private bool _previewPlaybackReady;
+    private bool _isPreparedExperience;
+    private bool _showingDeviceSelection;
+    private bool _returnToLibraryOnResume;
+    private bool _returningToLibrary;
+    private CancellationTokenSource? _readyRequestCancellation;
     private CancellationTokenSource? _confirmationCancellation;
+    private CancellationTokenSource? _readyMessageCancellation;
+    private CancellationTokenSource? _previewStartCancellation;
     private CancellationTokenSource? _importCancellation;
     private CancellationTokenSource? _endingTransitionCancellation;
     private Task? _initialPageLoad;
@@ -44,13 +55,16 @@ public partial class MainPage : ContentPage
         ExperienceWizardViewModel wizardViewModel,
         ILogger<MainPage> logger,
         IVideoCatalogService videoCatalogService,
+        ExperienceRepository experienceRepository,
         IServiceProvider services)
     {
+        Preparation = new PrepareExperienceViewModel();
         InitializeComponent();
         _viewModel = viewModel;
         _wizardViewModel = wizardViewModel;
         _logger = logger;
         _videoCatalogService = videoCatalogService;
+        _experienceRepository = experienceRepository;
         _services = services;
         SummaryPreviewContainer.SizeChanged += OnSummaryPreviewSizeChanged;
         Resources["VideoTemplate"] = new DataTemplate(() =>
@@ -60,6 +74,7 @@ public partial class MainPage : ContentPage
                 AndroidViewType = AndroidViewType.TextureView,
                 HorizontalOptions = LayoutOptions.Fill,
                 VerticalOptions = LayoutOptions.Fill,
+                BackgroundColor = Colors.Black,
                 Aspect = Aspect.AspectFit,
                 ShouldShowPlaybackControls = false,
                 ShouldAutoPlay = false,
@@ -92,6 +107,33 @@ public partial class MainPage : ContentPage
         BindingContext = wizardViewModel;
     }
 
+    public PrepareExperienceViewModel Preparation { get; }
+
+    public void RequestReadyForBoxing()
+    {
+        if (_isActive || _isPreparedExperience)
+        {
+            throw new InvalidOperationException("Een verhaal wordt al voorbereid.");
+        }
+        _readyRequestCancellation = new CancellationTokenSource();
+        _isPreparedExperience = true;
+        _returnToLibraryOnResume = false;
+        _wizardViewModel.CurrentStep = WizardStep.Summary;
+        Preparation.Start();
+        PreparationOverlay.IsVisible = true;
+    }
+
+    public void CancelReadyRequest()
+    {
+        _isPreparedExperience = false;
+        _returnToLibraryOnResume = false;
+        _readyRequestCancellation?.Cancel();
+        _readyRequestCancellation?.Dispose();
+        _readyRequestCancellation = null;
+        Preparation.Stop();
+        PreparationOverlay.IsVisible = false;
+    }
+
     protected override void OnSizeAllocated(double width, double height)
     {
         base.OnSizeAllocated(width, height);
@@ -120,6 +162,11 @@ public partial class MainPage : ContentPage
         WizardTagline.IsVisible = !isCompact;
         WizardStepTitle.FontSize = isCompact ? 20 : 25;
         WizardStepDescription.IsVisible = !isCompact;
+        PreparationHeader.Spacing = isCompact ? 2 : 5;
+        PreparationBrand.FontSize = isCompact ? 20 : 28;
+        PreparationTagline.IsVisible = !isCompact;
+        PreparationStepTitle.FontSize = isCompact ? 20 : 25;
+        PreparationStepDescription.IsVisible = !isCompact;
         SummaryCardGrid.RowDefinitions[0].Height = new GridLength(isCompact ? 150 : 240);
         SummaryPreviewText.Padding = new Thickness(isCompact ? 8 : 24);
         SummaryPreviewText.Spacing = isCompact ? 4 : 10;
@@ -131,6 +178,7 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
         _isActive = true;
+        _lastOrientationVideo = _viewModel.SelectedVideo;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _wizardViewModel.PropertyChanged += OnWizardViewModelPropertyChanged;
         _viewModel.BoxClosed += OnBoxClosed;
@@ -143,9 +191,72 @@ public partial class MainPage : ContentPage
         _viewModel.RefreshConnection();
         ApplyVideoState();
         RevealChoices();
-        if (_initialPageLoad is not { IsCompleted: false })
+        if (_isPreparedExperience)
+        {
+            PreparationOverlay.IsVisible = true;
+            _initialPageLoad = PrepareReadyExperienceAsync(_readyRequestCancellation!.Token);
+        }
+        else if (_initialPageLoad is not { IsCompleted: false })
         {
             _initialPageLoad = InitializePageAsync();
+        }
+    }
+
+    private async Task PrepareReadyExperienceAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            {
+                throw new PlatformNotSupportedException("Video vereist Android 8.0 of hoger.");
+            }
+            await InitializePageAsync();
+            if (cancellationToken.IsCancellationRequested || !_isActive)
+            {
+                return;
+            }
+            if (!_viewModel.IsSelectedVideoPrepared)
+            {
+                var message = _viewModel.StatusText.StartsWith("Video afspelen mislukt:", StringComparison.Ordinal)
+                    ? _viewModel.StatusText : _viewModel.ReadyHint;
+                throw new InvalidOperationException(message);
+            }
+            PreparationOverlay.IsVisible = false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ervaring voorbereiden mislukt.");
+            if (_isActive && !cancellationToken.IsCancellationRequested)
+            {
+                await DialogHost.ShowAsync(new UnfoldActionDialog("Voorbereiden mislukt", ex.Message, "OK"));
+                await ReturnToExperiencesAsync();
+            }
+        }
+    }
+
+    private async Task ReturnToExperiencesAsync()
+    {
+        if (_returningToLibrary || !_isActive)
+        {
+            return;
+        }
+        _returningToLibrary = true;
+        try
+        {
+            CancelReadyRequest();
+            await Shell.Current.GoToAsync("//ExperiencesPage");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Terugkeren naar ervaringen mislukt.");
+            if (_isActive)
+            {
+                await DialogHost.ShowAsync(new UnfoldActionDialog("Terugkeren mislukt", ex.Message, "OK"));
+            }
+        }
+        finally
+        {
+            _returningToLibrary = false;
         }
     }
 
@@ -164,15 +275,19 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async Task EnsureVideoPreparedAsync()
+    private async Task<string?> EnsureVideoPreparedAsync()
     {
         await _videoPreparationLock.WaitAsync();
         try
         {
             var video = _viewModel.SelectedVideo;
-            if (video is null || _preparedVideoFileName == video.FileName)
+            if (video is null)
             {
-                return;
+                return null;
+            }
+            if (_preparedVideoFileName == video.FileName)
+            {
+                return _preparedVideoPath;
             }
 
             if (_videoPlayer is null)
@@ -194,20 +309,23 @@ public partial class MainPage : ContentPage
             _viewModel.SetVideoPrepared(false);
 
             var videoPath = await _videoCatalogService.CopyToAppDataAsync(video);
-            if (_viewModel.SelectedVideo != video)
+            if (!_isActive || _viewModel.SelectedVideo != video)
             {
-                return;
+                return null;
             }
 
             _videoPlayer.Source = MediaSource.FromFile(videoPath);
             ApplyPreviewState();
             _preparedVideoFileName = video.FileName;
+            _preparedVideoPath = videoPath;
             _viewModel.ReportVideoPrepared(video);
+            return videoPath;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "De geselecteerde video kon niet worden voorbereid.");
             _viewModel.ReportPlaybackFailure(ex.Message);
+            return null;
         }
         finally
         {
@@ -217,6 +335,11 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        if (!_showingDeviceSelection)
+        {
+            CancelReadyRequest();
+        }
+        DialogHost.CancelImmediately();
         CancelChoiceReveal();
         _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
         CancelEndingTransition();
@@ -224,6 +347,9 @@ public partial class MainPage : ContentPage
         _viewModel.CancelReadyMode();
         _videoPlayer?.Stop();
         _previewPlayer?.Stop();
+        _preparedVideoFileName = null;
+        _preparedVideoPath = null;
+        _viewModel.CancelVideoOrientationDetection();
         if (_previewPlayer is not null)
         {
             _previewPlayer.Source = null;
@@ -240,6 +366,7 @@ public partial class MainPage : ContentPage
         _wizardViewModel.PropertyChanged -= OnWizardViewModelPropertyChanged;
         _viewModel.BoxClosed -= OnBoxClosed;
         _confirmationCancellation?.Cancel();
+        _readyMessageCancellation?.Cancel();
         _importCancellation?.Cancel();
         Window.Stopped -= OnWindowStopped;
         Window.Resumed -= OnWindowResumed;
@@ -248,18 +375,99 @@ public partial class MainPage : ContentPage
 
     protected override bool OnBackButtonPressed()
     {
+        if (DialogHost.IsVisible)
+        {
+            DismissDialog();
+            return true;
+        }
+        if (_isPreparedExperience)
+        {
+            if (_viewModel.IsReadyForBoxing)
+            {
+                _viewModel.CancelReadyMode();
+            }
+            else if (_wizardViewModel.IsEndingPreviewVisible)
+            {
+                _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
+            }
+            else if (PreparationOverlay.IsVisible)
+            {
+                ReturnFromReady();
+            }
+            else
+            {
+                ReturnToDeviceSelection();
+            }
+            return true;
+        }
 #if ANDROID
         CancelWizardTransition();
         _wizardSwipe.Cancel();
 #endif
-        _wizardViewModel.HandleBack();
+        if (_wizardViewModel.IsOccasionStep && !_wizardViewModel.IsEndingPreviewVisible)
+        {
+            OnCancelWizardClicked(this, EventArgs.Empty);
+        }
+        else
+        {
+            _wizardViewModel.HandleBack();
+        }
         return true;
+    }
+
+    private async void DismissDialog() => await DialogHost.DismissAsync();
+
+    private async void ReturnFromReady() => await ReturnToExperiencesAsync();
+
+    private void OnPreparationBackClicked(object? sender, EventArgs e) => ReturnToDeviceSelection();
+
+    private async void ReturnToDeviceSelection() => await ChooseDeviceAsync();
+
+    private async void OnCancelWizardClicked(object? sender, EventArgs e)
+    {
+        var result = await DialogHost.ShowAsync(new UnfoldConfirmationDialog(
+            "Verhaal verlaten?", "Je wijzigingen worden niet bewaard.",
+            "Verder bewerken", "Verlaten", isDestructive: true));
+        if (result.IsConfirmed)
+        {
+            await Shell.Current.GoToAsync("//ExperiencesPage");
+        }
+    }
+
+    private async void OnSaveExperienceClicked(object? sender, EventArgs e)
+    {
+        if (!_wizardViewModel.CanSave)
+        {
+            return;
+        }
+        var saved = _wizardViewModel.CreateDefinition();
+        _viewModel.IsBusy = true;
+        try
+        {
+            await _experienceRepository.SaveAsync(saved);
+            _wizardViewModel.MarkSaved(saved);
+            await Shell.Current.GoToAsync("//ExperiencesPage");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ervaring opslaan mislukt.");
+            await DialogHost.ShowAsync(new UnfoldActionDialog("Opslaan mislukt", ex.Message, "OK"));
+        }
+        finally
+        {
+            _viewModel.IsBusy = false;
+        }
     }
 
     private async void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.CurrentState))
         {
+            if (_viewModel.CurrentState == BoxState.Starting)
+            {
+                _readyMessageCancellation?.Cancel();
+                ReadyMessage.IsVisible = false;
+            }
             if (_viewModel.CurrentState != BoxState.FadingToEnding)
             {
                 CancelEndingTransition();
@@ -269,8 +477,18 @@ public partial class MainPage : ContentPage
 
         if (e.PropertyName == nameof(MainViewModel.SelectedVideo))
         {
+            var video = _viewModel.SelectedVideo;
+            var detectOrientation = video is not null && !_isPreparedExperience
+                && (_lastOrientationVideo is null
+                    || _lastOrientationVideo.FileName != video.FileName
+                    || _lastOrientationVideo.IsImported != video.IsImported);
+            if (video is not null)
+            {
+                _lastOrientationVideo = video;
+            }
             _isMediaOpened = false;
             _preparedVideoFileName = null;
+            _preparedVideoPath = null;
             _videoPlayer?.Stop();
             _previewPlayer?.Stop();
             if (_videoPlayer is not null)
@@ -283,7 +501,15 @@ public partial class MainPage : ContentPage
             }
             if (_isActive && OperatingSystem.IsAndroidVersionAtLeast(26))
             {
-                await EnsureVideoPreparedAsync();
+                if (detectOrientation && video is not null)
+                {
+                    await _viewModel.DetectVideoOrientationAsync(video, EnsureVideoPreparedAsync,
+                        ex => _logger.LogError(ex, "Video-oriëntatie herkennen mislukt."));
+                }
+                else
+                {
+                    await EnsureVideoPreparedAsync();
+                }
             }
         }
 
@@ -297,6 +523,7 @@ public partial class MainPage : ContentPage
             if (_viewModel.IsVideoVisible)
             {
                 _confirmationCancellation?.Cancel();
+                _readyMessageCancellation?.Cancel();
             }
             ApplyVideoState();
             if (_viewModel.IsVideoVisible && OperatingSystem.IsAndroidVersionAtLeast(26))
@@ -308,6 +535,14 @@ public partial class MainPage : ContentPage
 
         if (e.PropertyName == nameof(MainViewModel.IsReadyForBoxing))
         {
+            if (_viewModel.IsReadyForBoxing)
+            {
+                _ = ShowReadyMessageAsync();
+            }
+            else
+            {
+                _readyMessageCancellation?.Cancel();
+            }
             ApplyVideoState();
             if (_viewModel.IsReadyForBoxing)
             {
@@ -316,11 +551,26 @@ public partial class MainPage : ContentPage
             else
             {
                 _confirmationCancellation?.Cancel();
+                if (_isPreparedExperience && _isActive && !_returnToLibraryOnResume)
+                {
+                    await Task.Yield();
+                    if (!_viewModel.IsConnected)
+                    {
+                        await DialogHost.ShowAsync(new UnfoldActionDialog("Verbinding verloren",
+                            "De verbinding met de Unfold Box is verbroken.", "OK"));
+                    }
+                    else if (_viewModel.StatusText.StartsWith("Video afspelen mislukt:", StringComparison.Ordinal))
+                    {
+                        await DialogHost.ShowAsync(new UnfoldActionDialog("Video afspelen mislukt",
+                            _viewModel.StatusText, "OK"));
+                    }
+                    await ReturnToExperiencesAsync();
+                }
             }
         }
     }
 
-    private void OnWizardViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private async void OnWizardViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ExperienceWizardViewModel.CurrentStep))
         {
@@ -333,6 +583,58 @@ public partial class MainPage : ContentPage
             SetPresentationMode(isPreviewVisible, isPreviewVisible,
                 returnToPortrait: !isPreviewVisible
                     && _viewModel.SelectedPlaybackOrientation == PlaybackOrientation.Landscape);
+            if (isPreviewVisible)
+            {
+                _previewPlaybackReady = false;
+                _previewPlayer?.Stop();
+                if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+                {
+                    _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
+                    await DialogHost.ShowAsync(new UnfoldActionDialog("Voorbeeld niet beschikbaar",
+                        "Video vereist Android 8.0 of hoger.", "OK"));
+                    return;
+                }
+                using var cancellation = new CancellationTokenSource();
+                _previewStartCancellation = cancellation;
+                try
+                {
+                    var delay = Task.Delay(TimeSpan.FromSeconds(1), cancellation.Token);
+                    await EnsureVideoPreparedAsync();
+                    await delay;
+                    if (!_isActive || !_wizardViewModel.IsEndingPreviewVisible
+                        || _previewStartCancellation != cancellation)
+                    {
+                        return;
+                    }
+                    if (!_viewModel.IsSelectedVideoPrepared || _videoPlayer?.Source is null)
+                    {
+                        _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
+                        await DialogHost.ShowAsync(new UnfoldActionDialog("Voorbeeld niet beschikbaar",
+                            _viewModel.StatusText, "OK"));
+                        return;
+                    }
+                    _previewPlaybackReady = true;
+                    ApplyVideoState();
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+                {
+                }
+                finally
+                {
+                    if (_previewStartCancellation == cancellation)
+                    {
+                        _previewStartCancellation = null;
+                    }
+                }
+            }
+            else
+            {
+                _previewStartCancellation?.Cancel();
+                _previewPlaybackReady = false;
+                CancelEndingTransition();
+                _hasStartedForCurrentOpening = false;
+                _videoPlayer?.Stop();
+            }
         }
     }
 
@@ -438,10 +740,20 @@ public partial class MainPage : ContentPage
             return;
         }
         ApplyPreviewState();
-#if ANDROID
-        GetActivity().SetPlaybackBrightness(!_viewModel.IsReadyForBoxing ? null
-            : _viewModel.CurrentState == BoxState.Waiting ? 0f : 0.8f);
-#endif
+        ApplyPlaybackBrightness();
+
+        if (_wizardViewModel.IsEndingPreviewVisible)
+        {
+            SetPresentationMode(true, true);
+            if (_wizardViewModel.IsPreviewVideoVisible && _previewPlaybackReady
+                && !_hasStartedForCurrentOpening && _isMediaOpened && _videoPlayer is not null)
+            {
+                _hasStartedForCurrentOpening = true;
+                _videoPlayer.Stop();
+                _videoPlayer.Play();
+            }
+            return;
+        }
 
         if (_viewModel.IsEndingVisible && !_viewModel.IsVideoVisible)
         {
@@ -471,10 +783,76 @@ public partial class MainPage : ContentPage
         SetPresentationMode(true, true);
         if (_isMediaOpened && _videoPlayer is not null)
         {
+            try
+            {
+                EnsureUnboxingVolume();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Het mediavolume voor de onthulling instellen is mislukt.");
+                _viewModel.ReportPlaybackFailure($"Mediavolume instellen mislukt: {ex.Message}");
+                return;
+            }
             _hasStartedForCurrentOpening = true;
             _videoPlayer.Stop();
             _logger.LogInformation("Video starten vanaf positie {Position}.", _videoPlayer.Position);
             _videoPlayer.Play();
+        }
+    }
+
+    private void EnsureUnboxingVolume()
+    {
+#if ANDROID
+        var audio = GetActivity().GetSystemService(Android.Content.Context.AudioService)
+            as Android.Media.AudioManager
+            ?? throw new InvalidOperationException("De audio-instellingen zijn niet beschikbaar.");
+        var current = audio.GetStreamVolume(Android.Media.Stream.Music);
+        var maximum = audio.GetStreamMaxVolume(Android.Media.Stream.Music);
+        var target = MainViewModel.GetUnboxingVolume(current, maximum);
+        if (target > current)
+        {
+            audio.SetStreamVolume(Android.Media.Stream.Music, target, default);
+            if (audio.GetStreamVolume(Android.Media.Stream.Music) < target)
+            {
+                throw new InvalidOperationException("Het mediavolume kon niet tot 50% worden verhoogd.");
+            }
+        }
+#endif
+    }
+
+    private void ApplyPlaybackBrightness()
+    {
+#if ANDROID
+        if (_isActive)
+        {
+            GetActivity().SetPlaybackBrightness(!_viewModel.IsReadyForBoxing ? null
+                : _viewModel.CurrentState == BoxState.Waiting && !ReadyMessage.IsVisible ? 0f : 0.8f);
+        }
+#endif
+    }
+
+    private async Task ShowReadyMessageAsync()
+    {
+        _readyMessageCancellation?.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        _readyMessageCancellation = cancellation;
+        ReadyMessage.IsVisible = true;
+        ApplyPlaybackBrightness();
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(10), cancellation.Token);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (_readyMessageCancellation == cancellation)
+            {
+                _readyMessageCancellation = null;
+                ReadyMessage.IsVisible = false;
+                ApplyPlaybackBrightness();
+            }
         }
     }
 
@@ -507,7 +885,9 @@ public partial class MainPage : ContentPage
         {
             return;
         }
-        if (!_viewModel.TryBeginEndingTransition(out var playbackRevision))
+        var isPreview = _wizardViewModel.IsEndingPreviewVisible && _wizardViewModel.IsPreviewVideoVisible;
+        var playbackRevision = 0;
+        if (!isPreview && !_viewModel.TryBeginEndingTransition(out playbackRevision))
         {
             _logger.LogDebug("Video-einde genegeerd in toestand {State}.", _viewModel.CurrentState);
             return;
@@ -523,7 +903,16 @@ public partial class MainPage : ContentPage
             var wasCancelled = await VideoHost.FadeToAsync(0, 500, Easing.CubicInOut);
             if (!wasCancelled && !cancellation.IsCancellationRequested && _isActive)
             {
-                _viewModel.CompleteEndingTransition(playbackRevision);
+                if (isPreview && _wizardViewModel.IsEndingPreviewVisible)
+                {
+                    _hasStartedForCurrentOpening = false;
+                    _wizardViewModel.CompletePreviewVideo();
+                    VideoHost.Opacity = 1;
+                }
+                else if (!isPreview)
+                {
+                    _viewModel.CompleteEndingTransition(playbackRevision);
+                }
             }
         }
         catch (InvalidOperationException ex)
@@ -531,7 +920,15 @@ public partial class MainPage : ContentPage
             _logger.LogError(ex, "De overgang naar het eindscherm is mislukt.");
             if (!cancellation.IsCancellationRequested && _isActive)
             {
-                _viewModel.ReportPlaybackFailure($"Overgang naar eindscherm mislukt: {ex.Message}");
+                if (isPreview)
+                {
+                    _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
+                    await DialogHost.ShowAsync(new UnfoldActionDialog("Voorbeeld mislukt", ex.Message, "OK"));
+                }
+                else
+                {
+                    _viewModel.ReportPlaybackFailure($"Overgang naar eindscherm mislukt: {ex.Message}");
+                }
             }
         }
         finally
@@ -550,12 +947,18 @@ public partial class MainPage : ContentPage
         VideoHost.Opacity = 1;
     }
 
-    private void OnMediaFailed(object? sender, MediaFailedEventArgs e)
+    private async void OnMediaFailed(object? sender, MediaFailedEventArgs e)
     {
+        var isPreview = _wizardViewModel.IsEndingPreviewVisible;
         _isMediaOpened = false;
         _preparedVideoFileName = null;
         _logger.LogError("Video afspelen mislukt: {Error}", e.ErrorMessage);
         _viewModel.ReportPlaybackFailure(e.ErrorMessage);
+        if (isPreview && _isActive)
+        {
+            _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
+            await DialogHost.ShowAsync(new UnfoldActionDialog("Voorbeeld mislukt", e.ErrorMessage, "OK"));
+        }
     }
 
     private void OnPreviewMediaFailed(object? sender, MediaFailedEventArgs e)
@@ -566,12 +969,16 @@ public partial class MainPage : ContentPage
 
     private void OnWindowStopped(object? sender, EventArgs e)
     {
+        if (_isPreparedExperience)
+        {
+            _returnToLibraryOnResume = true;
+            _readyRequestCancellation?.Cancel();
+        }
         CancelChoiceReveal();
 #if ANDROID
         CancelWizardTransition();
 #endif
         _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
-        _wizardViewModel.SavePersonalMessage();
         CancelEndingTransition();
         _confirmationCancellation?.Cancel();
         _previewPlayer?.Stop();
@@ -580,9 +987,16 @@ public partial class MainPage : ContentPage
         _viewModel.CancelReadyMode();
     }
 
-    private void OnWindowResumed(object? sender, EventArgs e) => _viewModel.RefreshConnection();
+    private void OnWindowResumed(object? sender, EventArgs e)
+    {
+        _viewModel.RefreshConnection();
+        if (_returnToLibraryOnResume)
+        {
+            ReturnFromReady();
+        }
+    }
 
-    private async void OnChooseDeviceClicked(object? sender, EventArgs e)
+    private async Task ChooseDeviceAsync()
     {
         if (!_viewModel.CanSelectVideo)
         {
@@ -591,7 +1005,17 @@ public partial class MainPage : ContentPage
         _viewModel.IsBusy = true;
         try
         {
-            await Navigation.PushModalAsync(_services.GetRequiredService<DeviceSelectionPage>());
+            var selection = _services.GetRequiredService<DeviceSelectionPage>();
+            _showingDeviceSelection = _isPreparedExperience;
+            if (_isPreparedExperience)
+            {
+                selection.ShowPreparationProgress();
+            }
+            await Navigation.PushModalAsync(selection);
+            if (await selection.Completion == DeviceSelectionResult.CancelPreparation)
+            {
+                await ReturnToExperiencesAsync();
+            }
         }
         catch (Exception ex)
         {
@@ -600,6 +1024,7 @@ public partial class MainPage : ContentPage
         }
         finally
         {
+            _showingDeviceSelection = false;
             _viewModel.IsBusy = false;
         }
     }
@@ -629,8 +1054,10 @@ public partial class MainPage : ContentPage
             {
                 throw new InvalidDataException("Kies een MP4-video. H.264 met AAC is aanbevolen.");
             }
-            var name = await DisplayPromptAsync("Eigen video", "Welke naam moet in de lijst verschijnen?",
-                "Importeren", "Annuleren", initialValue: Path.GetFileNameWithoutExtension(file.FileName));
+            var prompt = await DialogHost.ShowAsync(new UnfoldPromptDialog(
+                "Eigen video", "Hoe wil je deze video noemen?",
+                "Video toevoegen", "Annuleren", Path.GetFileNameWithoutExtension(file.FileName)));
+            var name = prompt.IsConfirmed ? prompt.Text : null;
             if (name is null || !_isActive)
             {
                 return;
@@ -651,17 +1078,17 @@ public partial class MainPage : ContentPage
             await using var source = await file.OpenReadAsync();
             var video = await _videoCatalogService.ImportAsync(source, name, progress, cancellation.Token);
             _viewModel.Videos.Add(video);
+            _viewModel.StatusText = $"'{video.Name}' is toegevoegd en geselecteerd.";
             _viewModel.SelectedVideo = video;
-            _viewModel.StatusText = $"'{video.Name}' is geïmporteerd en geselecteerd.";
         }
         catch (OperationCanceledException) when (_importCancellation?.IsCancellationRequested == true)
         {
-            _viewModel.StatusText = "Video-import geannuleerd.";
+            _viewModel.StatusText = "Video toevoegen geannuleerd.";
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Eigen video importeren mislukt.");
-            _viewModel.StatusText = $"Video-import mislukt: {ex.Message}";
+            _viewModel.StatusText = $"Video toevoegen is niet gelukt: {ex.Message}";
         }
         finally
         {
@@ -682,8 +1109,9 @@ public partial class MainPage : ContentPage
         _viewModel.IsBusy = true;
         try
         {
-            var name = await DisplayPromptAsync("Video hernoemen", "Nieuwe weergavenaam:",
-                "Opslaan", "Annuleren", initialValue: video.Name);
+            var prompt = await DialogHost.ShowAsync(new UnfoldPromptDialog(
+                "Video hernoemen", "Nieuwe naam voor je video", "Opslaan", "Annuleren", video.Name));
+            var name = prompt.IsConfirmed ? prompt.Text : null;
             if (name is null)
             {
                 return;
@@ -714,9 +1142,18 @@ public partial class MainPage : ContentPage
         _viewModel.IsBusy = true;
         try
         {
-            if (!await DisplayAlertAsync("Eigen video verwijderen",
+            var experiences = await _experienceRepository.LoadAsync();
+            if (experiences.Any(item => item.VideoId == ExperienceWizardViewModel.GetVideoId(video)))
+            {
+                await DialogHost.ShowAsync(new UnfoldActionDialog("Video in gebruik",
+                    "Deze video wordt gebruikt in een opgeslagen verhaal. Kies eerst een andere video voor dat verhaal of verwijder het verhaal.",
+                    "OK"));
+                return;
+            }
+            var confirmation = await DialogHost.ShowAsync(new UnfoldConfirmationDialog("Eigen video verwijderen",
                 $"'{video.Name}' uit de app verwijderen? Het oorspronkelijke bestand blijft behouden.",
-                "Verwijderen", "Annuleren"))
+                "Annuleren", "Verwijderen", isDestructive: true));
+            if (!confirmation.IsConfirmed)
             {
                 return;
             }
@@ -747,10 +1184,10 @@ public partial class MainPage : ContentPage
 
     private async void OnBoxClosed(object? sender, EventArgs e)
     {
-        await PlayConfirmationAsync();
+        await PlayConfirmationAsync(boxClosed: true);
     }
 
-    private async Task PlayConfirmationAsync()
+    private async Task PlayConfirmationAsync(bool boxClosed = false)
     {
         if (!_isActive)
         {
@@ -766,29 +1203,36 @@ public partial class MainPage : ContentPage
             await _confirmationLock.WaitAsync(cancellation.Token);
             try
             {
-                using var tone = new Android.Media.ToneGenerator(Android.Media.Stream.Music, 100);
-                try
+                if (boxClosed)
                 {
-                    for (var beep = 0; beep < 3; beep++)
+                    await SuccessSound.PlayAsync(cancellation.Token);
+                }
+                else
+                {
+                    using var tone = new Android.Media.ToneGenerator(Android.Media.Stream.Music, 100);
+                    try
                     {
-                        cancellation.Token.ThrowIfCancellationRequested();
-                        if (!tone.StartTone(Android.Media.Tone.PropBeep, 150))
+                        for (var beep = 0; beep < 3; beep++)
                         {
-                            throw new InvalidOperationException("De bevestigingstoon kon niet worden gestart.");
-                        }
+                            cancellation.Token.ThrowIfCancellationRequested();
+                            if (!tone.StartTone(Android.Media.Tone.PropBeep, 150))
+                            {
+                                throw new InvalidOperationException("De bevestigingstoon kon niet worden gestart.");
+                            }
 
-                        await Task.Delay(150, cancellation.Token);
-                        tone.StopTone();
-                        if (beep < 2)
-                        {
-                            await Task.Delay(300, cancellation.Token);
+                            await Task.Delay(150, cancellation.Token);
+                            tone.StopTone();
+                            if (beep < 2)
+                            {
+                                await Task.Delay(300, cancellation.Token);
+                            }
                         }
                     }
-                }
-                finally
-                {
-                    tone.StopTone();
-                    tone.Release();
+                    finally
+                    {
+                        tone.StopTone();
+                        tone.Release();
+                    }
                 }
             }
             finally
@@ -802,7 +1246,7 @@ public partial class MainPage : ContentPage
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "De drie bevestigingsbiepjes afspelen mislukt.");
+            _logger.LogError(ex, "Het bevestigingssignaal afspelen mislukt.");
         }
         finally
         {
@@ -852,6 +1296,7 @@ public partial class MainPage : ContentPage
     private async void OnWizardTouchDispatched(Android.Views.MotionEvent e)
     {
         if (!_isActive || _isWizardTransitioning || !_viewModel.IsStatusVisible || _wizardViewModel.IsEndingPreviewVisible
+            || DialogHost.IsVisible || PreparationOverlay.IsVisible || _isPreparedExperience
             || e.PointerCount != 1)
         {
             _wizardSwipe.Cancel();
@@ -869,6 +1314,7 @@ public partial class MainPage : ContentPage
                     && !ContainsTouch(OrientationPicker, e.RawX, e.RawY)
                     && !ContainsTouch(MessageTitleEntry, e.RawX, e.RawY)
                     && !ContainsTouch(MessageEditor, e.RawX, e.RawY)
+                    && !ContainsTouch(ExperienceNameEntry, e.RawX, e.RawY)
                     && !ContainsTouch(PreviewHost, e.RawX, e.RawY))
                 {
                     _wizardSwipe.Start(x, y);

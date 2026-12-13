@@ -16,7 +16,6 @@ class UnfoldServerCallbacks : public BLEServerCallbacks
 
 #define HALL_PIN 2
 
-bool boxOpened = false;
 bool previousState;
 
 void setup()
@@ -26,7 +25,7 @@ void setup()
     pinMode(HALL_PIN, INPUT_PULLUP);
     previousState = digitalRead(HALL_PIN);
 
-    BLEDevice::init("ChristmasBox");
+    BLEDevice::init("Unfold Box");
 
     BLEServer* server = BLEDevice::createServer();
     server->setCallbacks(new UnfoldServerCallbacks());
@@ -49,7 +48,7 @@ void setup()
     advertising->addServiceUUID(service->getUUID());
     advertising->start();
 
-    Serial.println("Unfold Ready");
+    Serial.println("Unfold Box Ready");
 }
 
 void loop()
@@ -65,12 +64,12 @@ void loop()
         if(currentState == HIGH)
         {
             event = 1; // OPEN
-            Serial.println("BOX OPENED");
+            Serial.println("UNFOLD BOX OPENED");
         }
         else
         {
             event = 2; // CLOSED
-            Serial.println("BOX CLOSED");
+            Serial.println("UNFOLD BOX CLOSED");
         }
 
         eventCharacteristic->setValue(&event, 1);

@@ -35,19 +35,26 @@
     <Compile Include="..\ChristmasBox\Models\IThemeDefinition.cs" Link="Models\IThemeDefinition.cs" />
     <Compile Include="..\ChristmasBox\Models\ThemeDefinition.cs" Link="Models\ThemeDefinition.cs" />
     <Compile Include="..\ChristmasBox\Models\ExperienceDefinition.cs" Link="Models\ExperienceDefinition.cs" />
+    <Compile Include="..\ChristmasBox\Models\Library\ExperienceDefinition.cs" Link="Models\Library\ExperienceDefinition.cs" />
     <Compile Include="..\ChristmasBox\Models\WizardStep.cs" Link="Models\WizardStep.cs" />
     <Compile Include="..\ChristmasBox\Converters\PlaybackOrientationConverter.cs" Link="Converters\PlaybackOrientationConverter.cs" />
     <Compile Include="..\ChristmasBox\Controls\WizardSwipeTracker.cs" Link="Controls\WizardSwipeTracker.cs" />
+    <Compile Include="..\ChristmasBox\Controls\UnfoldDialogRequest.cs" Link="Controls\UnfoldDialogRequest.cs" />
     <Compile Include="..\ChristmasBox\Services\ThemeRegistry.cs" Link="Services\ThemeRegistry.cs" />
     <Compile Include="..\ChristmasBox\Services\ThemeManager.cs" Link="Services\ThemeManager.cs" />
+    <Compile Include="..\ChristmasBox\Services\ExperienceRepository.cs" Link="Services\ExperienceRepository.cs" />
     <Compile Include="..\ChristmasBox\Services\IBluetoothService.cs" Link="Services\IBluetoothService.cs" />
     <Compile Include="..\ChristmasBox\Services\BluetoothService.cs" Link="Services\BluetoothService.cs" />
     <Compile Include="..\ChristmasBox\Services\ImportedVideoStore.cs" Link="Services\ImportedVideoStore.cs" />
     <Compile Include="..\ChristmasBox\Services\IVideoCatalogService.cs" Link="Services\IVideoCatalogService.cs" />
     <Compile Include="..\ChristmasBox\Services\VideoCatalogService.cs" Link="Services\VideoCatalogService.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\MainViewModel.cs" Link="ViewModels\MainViewModel.cs" />
+    <Compile Include="..\ChristmasBox\ViewModels\DeviceSelectionViewModel.cs" Link="ViewModels\DeviceSelectionViewModel.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\ExperienceChoiceViewModel.cs" Link="ViewModels\ExperienceChoiceViewModel.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\ExperienceWizardViewModel.cs" Link="ViewModels\ExperienceWizardViewModel.cs" />
+    <Compile Include="..\ChristmasBox\ViewModels\ExperienceDetailViewModel.cs" Link="ViewModels\ExperienceDetailViewModel.cs" />
+    <Compile Include="..\ChristmasBox\ViewModels\PrepareExperienceViewModel.cs" Link="ViewModels\PrepareExperienceViewModel.cs" />
+    <Compile Include="..\ChristmasBox\ViewModels\ExperiencesViewModel.cs" Link="ViewModels\ExperiencesViewModel.cs" />
   </ItemGroup>
 
 </Project>
