@@ -27,4 +27,11 @@
         ContentTemplate="{DataTemplate views:MainPage}"
         Route="MainPage" />
 
+    <ShellContent
+        Title="Camera PoC"
+        ContentTemplate="{DataTemplate views:CameraRecordingTestPage}"
+        Route="CameraRecordingTestPage"
+        Shell.NavBarIsVisible="False"
+        Shell.TabBarIsVisible="False" />
+
 </Shell>

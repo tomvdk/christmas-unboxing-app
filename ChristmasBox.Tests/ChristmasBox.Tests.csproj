@@ -47,6 +47,8 @@
     <Compile Include="..\ChristmasBox\Services\BluetoothService.cs" Link="Services\BluetoothService.cs" />
     <Compile Include="..\ChristmasBox\Services\ImportedVideoStore.cs" Link="Services\ImportedVideoStore.cs" />
     <Compile Include="..\ChristmasBox\Services\IVideoCatalogService.cs" Link="Services\IVideoCatalogService.cs" />
+    <Compile Include="..\ChristmasBox\Services\IReactionRecordingTestService.cs" Link="Services\IReactionRecordingTestService.cs" />
+    <Compile Include="..\ChristmasBox\Services\ReactionRecordingTestNaming.cs" Link="Services\ReactionRecordingTestNaming.cs" />
     <Compile Include="..\ChristmasBox\Services\VideoCatalogService.cs" Link="Services\VideoCatalogService.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\MainViewModel.cs" Link="ViewModels\MainViewModel.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\DeviceSelectionViewModel.cs" Link="ViewModels\DeviceSelectionViewModel.cs" />

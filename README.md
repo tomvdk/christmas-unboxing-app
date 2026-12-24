@@ -10,6 +10,9 @@ voor een BLE-doos, met de bestaande Bluetooth- en afspeellogica.
 
 ## Huidige functionaliteit
 
+- **Camera PoC:** open de test via **Camera PoC** in Mijn verhalen. Na een
+  opname opent **Bekijk opname** de nieuwste lokale testopname en toont de
+  duur en bestandsgrootte. De knop meldt ook een ongeldige opname.
 - **Mijn verhalen:** maak, open, bewerk, dupliceer en verwijder verhalen.
   Verwijderen vraagt bevestiging en verwijdert de video niet.
 - **Voorbereiden:** kies een opgeslagen verhaal, verbind een Unfold Box en
