@@ -46,6 +46,8 @@ public static class MauiProgram
 		builder.Services.AddSingleton<MainPage>();
 		builder.Services.AddTransient<DeviceSelectionViewModel>();
 		builder.Services.AddTransient<DeviceSelectionPage>();
+		builder.Services.AddSingleton<IReactionRecordingTestService, ReactionRecordingTestService>();
+		builder.Services.AddTransient<CameraRecordingTestPage>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

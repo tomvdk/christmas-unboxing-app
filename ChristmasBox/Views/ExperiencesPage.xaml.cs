@@ -53,6 +53,11 @@ public partial class ExperiencesPage : ContentPage
     private async void OnReloadClicked(object? sender, EventArgs e) =>
         await RunAsync(_viewModel.LoadAsync);
 
+    private async void OnCameraPocClicked(object? sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync("//CameraRecordingTestPage");
+    }
+
     private async void OnOpenRequested(object? sender, EventArgs e)
     {
         if (sender is ExperienceCard { BindingContext: ExperienceCardViewModel card })

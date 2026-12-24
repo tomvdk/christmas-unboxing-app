@@ -19,8 +19,12 @@
             <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label Text="Mijn verhalen" FontSize="24" FontAttributes="Bold"
                        TextColor="White" VerticalOptions="Center" />
-                <Button Grid.Column="1" Text="+ Nieuw verhaal" Clicked="OnNewClicked"
-                        IsEnabled="{Binding IsNotBusy}" />
+                <HorizontalStackLayout Grid.Column="1" Spacing="8">
+                    <Button Text="Camera PoC" Clicked="OnCameraPocClicked"
+                            IsEnabled="{Binding IsNotBusy}" />
+                    <Button Text="+ Nieuw verhaal" Clicked="OnNewClicked"
+                            IsEnabled="{Binding IsNotBusy}" />
+                </HorizontalStackLayout>
             </Grid>
             <Grid Grid.Row="2">
                 <CollectionView ItemsSource="{Binding Experiences}" SelectionMode="None"
