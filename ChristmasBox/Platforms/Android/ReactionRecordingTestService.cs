@@ -1,151 +1,260 @@
 #if ANDROID
+using Android.App;
 using AndroidX.Camera.Core;
 using AndroidX.Camera.Lifecycle;
 using AndroidX.Camera.Video;
 using AndroidX.Core.Content;
-using Java.IO;
-using Java.Util.Concurrent;
+using AndroidApplication = Android.App.Application;
+using Bundle = Android.OS.Bundle;
 
 namespace ChristmasBox.Services;
 
 public sealed class ReactionRecordingTestService : IReactionRecordingTestService
 {
-    private readonly AndroidX.Activity.ComponentActivity _activity;
-    private ProcessCameraProvider? _cameraProvider;
-    private VideoCapture? _videoCapture;
-    private Recorder? _recorder;
-    private Recording? _recording;
-    private TaskCompletionSource<string>? _finalization;
+    private readonly ReactionRecordingSessions _sessions;
+
+    public event EventHandler<ReactionRecordingOutcome>? RecordingFailed;
 
     public ReactionRecordingTestService()
     {
-        _activity = (AndroidX.Activity.ComponentActivity)Platform.CurrentActivity!;
+        _sessions = new ReactionRecordingSessions(RunRecordingAsync);
+        _sessions.RecordingFailed += (_, outcome) => RecordingFailed?.Invoke(this, outcome);
     }
 
-    public async Task InitializeAsync(CancellationToken cancellationToken = default)
+    public Task<ReactionRecordingOutcome> StartRecordingAsync(
+        Guid sessionId, string outputPath, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (_cameraProvider is not null)
+        try
         {
-            return;
+            if (!Path.IsPathFullyQualified(outputPath))
+            {
+                throw new ArgumentException("Een absoluut opnamepad is vereist.");
+            }
+            var fullPath = Path.GetFullPath(outputPath);
+            var relativePath = Path.GetRelativePath(FileSystem.AppDataDirectory, fullPath);
+            if (Path.IsPathRooted(relativePath) || relativePath == ".."
+                || relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || !string.Equals(Path.GetExtension(fullPath), ".mp4", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("De opname moet een MP4 in de privé-appmap zijn.");
+            }
+            return _sessions.StartAsync(sessionId, fullPath, cancellationToken);
         }
-
-        var providerFuture = ProcessCameraProvider.GetInstance(_activity);
-        _cameraProvider = await Task.Run(
-            () => (ProcessCameraProvider?)providerFuture.Get(),
-            cancellationToken);
-        if (_cameraProvider is null)
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            throw new InvalidOperationException("CameraX kon geen camera-provider leveren.");
+            return Task.FromResult(new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.Failed, Error: ex.Message));
         }
-
-        _recorder = new Recorder.Builder()
-            .SetQualitySelector(QualitySelector.From(Quality.Hd!))
-            .Build();
-        _videoCapture = VideoCapture.WithOutput(_recorder);
-
-        _cameraProvider.UnbindAll();
-        _cameraProvider.BindToLifecycle(_activity, CameraSelector.DefaultFrontCamera, _videoCapture);
     }
 
-    public async Task<string> StartRecordingAsync(CancellationToken cancellationToken = default)
+    public Task<ReactionRecordingOutcome> StopRecordingAsync(
+        Guid sessionId, CancellationToken cancellationToken = default) =>
+        _sessions.StopAsync(sessionId, cancellationToken);
+
+    private static async Task<ReactionRecordingRunResult> RunRecordingAsync(
+        Guid sessionId, string path, Action started, CancellationToken stopToken)
     {
-        if (_recording is not null)
+        ProcessCameraProvider? provider = null;
+        VideoCapture? capture = null;
+        Recorder? recorder = null;
+        Recording? recording = null;
+        ActivityObserver? observer = null;
+        AndroidX.Activity.ComponentActivity? activity = null;
+        var application = (AndroidApplication)AndroidApplication.Context;
+        var finalized = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activityStopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result = new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.Cancelled);
+        var released = true;
+
+        try
         {
-            throw new InvalidOperationException("Er loopt al een opname.");
+            stopToken.ThrowIfCancellationRequested();
+            if (File.Exists(path))
+            {
+                throw new IOException("Het opnamebestand bestaat al.");
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+            var providerTask = Task.Run(() =>
+                (ProcessCameraProvider?)ProcessCameraProvider.GetInstance(application).Get());
+            try
+            {
+                provider = await providerTask.WaitAsync(stopToken)
+                    ?? throw new InvalidOperationException("CameraX kon geen camera-provider leveren.");
+            }
+            catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
+            {
+                _ = providerTask.ContinueWith(
+                    task => System.Diagnostics.Debug.WriteLine(task.Exception),
+                    CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                throw;
+            }
+
+            await MainThread.InvokeOnMainThreadAsync(() =>
+            {
+                stopToken.ThrowIfCancellationRequested();
+                activity = Platform.CurrentActivity as AndroidX.Activity.ComponentActivity;
+                var startedState = AndroidX.Lifecycle.Lifecycle.State.Started
+                    ?? throw new InvalidOperationException("De Android-activiteitstatus is niet beschikbaar.");
+                if (activity is null || activity.IsFinishing || activity.IsDestroyed
+                    || !activity.Lifecycle.CurrentState.IsAtLeast(startedState))
+                {
+                    throw new InvalidOperationException("Er is geen actieve Android-activiteit beschikbaar.");
+                }
+
+                observer = new ActivityObserver(activity, activityStopped);
+                application.RegisterActivityLifecycleCallbacks(observer);
+                recorder = new Recorder.Builder()
+                    .SetQualitySelector(QualitySelector.From(Quality.Hd!))
+                    .Build();
+                capture = VideoCapture.WithOutput(recorder);
+                provider.BindToLifecycle(activity, CameraSelector.DefaultFrontCamera, capture);
+                stopToken.ThrowIfCancellationRequested();
+
+                var output = new FileOutputOptions.Builder(new Java.IO.File(path)).Build();
+                var executor = ContextCompat.GetMainExecutor(activity)
+                    ?? throw new InvalidOperationException("De Android-uitvoeringsqueue is niet beschikbaar.");
+                var listener = new RecordingListener(started, finalized);
+                recording = recorder.PrepareRecording(activity, output).Start(executor, listener);
+            });
+
+            var stopRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = stopToken.Register(() => stopRequested.TrySetResult());
+            await Task.WhenAny(finalized.Task, stopRequested.Task, activityStopped.Task);
+
+            Exception? stopError = null;
+            if (!finalized.Task.IsCompleted)
+            {
+                try
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() => recording!.Stop());
+                }
+                catch (Exception ex)
+                {
+                    stopError = ex;
+                }
+            }
+
+            var error = await finalized.Task;
+            error ??= stopError;
+            if (error is null && activityStopped.Task.IsCompleted && !stopToken.IsCancellationRequested)
+            {
+                error = new InvalidOperationException("De Android-activiteit is gestopt tijdens de opname.");
+            }
+            result = error is null
+                ? new(sessionId, ReactionRecordingStatus.Completed, path)
+                : new(sessionId, ReactionRecordingStatus.Failed, Error: error.Message);
         }
-        await InitializeAsync(cancellationToken);
-        if (_recorder is null)
+        catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
         {
-            throw new InvalidOperationException("De camera-opname is niet geinitialiseerd.");
+            result = new(sessionId, ReactionRecordingStatus.Cancelled);
+        }
+        catch (Exception ex)
+        {
+            result = new(sessionId, ReactionRecordingStatus.Failed, Error: ex.Message);
+        }
+        finally
+        {
+            try
+            {
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    var errors = new List<string>();
+                    if (observer is not null)
+                    {
+                        try
+                        {
+                            application.UnregisterActivityLifecycleCallbacks(observer);
+                        }
+                        catch (Exception ex)
+                        {
+                            errors.Add(ex.Message);
+                        }
+                    }
+                    if (provider is not null && capture is not null)
+                    {
+                        try
+                        {
+                            provider.Unbind(capture);
+                        }
+                        catch (Exception ex)
+                        {
+                            errors.Add(ex.Message);
+                        }
+                    }
+                    foreach (var resource in new IDisposable?[] { recording, capture, recorder })
+                    {
+                        try
+                        {
+                            resource?.Dispose();
+                        }
+                        catch (Exception ex)
+                        {
+                            errors.Add(ex.Message);
+                        }
+                    }
+                    if (errors.Count != 0)
+                    {
+                        throw new InvalidOperationException(string.Join("; ", errors));
+                    }
+                });
+            }
+            catch (Exception ex)
+            {
+                released = false;
+                result = new(sessionId, ReactionRecordingStatus.Failed,
+                    Error: $"Camera vrijgeven mislukt: {ex.Message}");
+            }
+            observer?.ClearActivity();
+            activity = null;
+            observer = null;
+            recording = null;
+            capture = null;
+            recorder = null;
+            provider = null;
         }
 
-        var directory = Path.Combine(FileSystem.AppDataDirectory, "reactions", "poc");
-        Directory.CreateDirectory(directory);
-        var path = ReactionRecordingTestNaming.CreateRecordingPath(
-            FileSystem.AppDataDirectory,
-            DateTimeOffset.UtcNow);
-        var file = new Java.IO.File(path);
-
-        var finalization = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _finalization = finalization;
-        var listener = new RecordingListener(
-            () => finalization.TrySetResult(path),
-            error => finalization.TrySetException(new InvalidOperationException(error)));
-
-        var output = new FileOutputOptions.Builder(file).Build();
-        var pending = _recorder.PrepareRecording(_activity, output);
-        var executor = ContextCompat.GetMainExecutor(_activity)
-            ?? throw new InvalidOperationException("De Android-uitvoeringsqueue is niet beschikbaar.");
-        _recording = pending.Start(
-            executor,
-            listener);
-
-        return path;
+        return new(result, released);
     }
 
-    public async Task<string> StopRecordingAsync(CancellationToken cancellationToken = default)
+    private sealed class RecordingListener(
+        Action started, TaskCompletionSource<Exception?> finalized)
+        : Java.Lang.Object, AndroidX.Core.Util.IConsumer
     {
-        if (_recording is null)
-        {
-            throw new InvalidOperationException("Er loopt geen opname.");
-        }
-
-        var finalization = _finalization
-            ?? throw new InvalidOperationException("De opname heeft geen geldige finalisatietoestand.");
-        _recording.Stop();
-        _recording = null;
-        using var registration = cancellationToken.Register(() => finalization.TrySetCanceled(cancellationToken));
-        return await finalization.Task.WaitAsync(cancellationToken);
-    }
-
-    public Task CancelRecordingAsync()
-    {
-        if (_recording is null)
-        {
-            return Task.CompletedTask;
-        }
-        _recording.Stop();
-        _recording = null;
-        _finalization?.TrySetCanceled();
-        _finalization = null;
-        return Task.CompletedTask;
-    }
-
-    private sealed class RecordingListener : Java.Lang.Object, AndroidX.Core.Util.IConsumer
-    {
-        private readonly Action _completed;
-        private readonly Action<string> _failed;
-
-        public RecordingListener(Action completed, Action<string> failed)
-        {
-            _completed = completed;
-            _failed = failed;
-        }
-
         public void Accept(Java.Lang.Object? value)
         {
-            var evt = value as VideoRecordEvent;
-            if (evt is null)
+            if (value is VideoRecordEvent.Finalize completion)
             {
-                return;
+                finalized.TrySetResult(completion.Error == 0
+                    ? null
+                    : new InvalidOperationException($"CameraX-opname mislukt (foutcode {completion.Error})."));
             }
-            if (evt is VideoRecordEvent.Finalize finalize)
+            else if (value is VideoRecordEvent.Start && !finalized.Task.IsCompleted)
             {
-                if (finalize.Error == 0)
-                {
-                    _completed();
-                }
-                else
-                {
-                    _failed($"CameraX-opname mislukt (foutcode {finalize.Error}).");
-                }
-            }
-            else if (evt is VideoRecordEvent.Start)
-            {
-                // Start is complete; the caller owns UI state.
+                started();
             }
         }
+    }
+
+    private sealed class ActivityObserver(
+        Activity activity, TaskCompletionSource stopped)
+        : Java.Lang.Object, AndroidApplication.IActivityLifecycleCallbacks
+    {
+        private Activity? _activity = activity;
+
+        public void ClearActivity() => _activity = null;
+        public void OnActivityStopped(Activity activity)
+        {
+            if (activity.Equals(_activity))
+            {
+                stopped.TrySetResult();
+            }
+        }
+        public void OnActivityDestroyed(Activity activity) => OnActivityStopped(activity);
+        public void OnActivityCreated(Activity activity, Bundle? savedInstanceState) { }
+        public void OnActivityStarted(Activity activity) { }
+        public void OnActivityResumed(Activity activity) { }
+        public void OnActivityPaused(Activity activity) { }
+        public void OnActivitySaveInstanceState(Activity activity, Bundle outState) { }
     }
 }
 #else
@@ -153,15 +262,10 @@ namespace ChristmasBox.Services;
 
 public sealed class ReactionRecordingTestService : IReactionRecordingTestService
 {
-    public Task InitializeAsync(CancellationToken cancellationToken = default) =>
-        Task.FromException(new PlatformNotSupportedException("CameraX is alleen beschikbaar op Android."));
-
-    public Task<string> StartRecordingAsync(CancellationToken cancellationToken = default) =>
-        Task.FromException<string>(new PlatformNotSupportedException("CameraX is alleen beschikbaar op Android."));
-
-    public Task<string> StopRecordingAsync(CancellationToken cancellationToken = default) =>
-        Task.FromException<string>(new PlatformNotSupportedException("CameraX is alleen beschikbaar op Android."));
-
-    public Task CancelRecordingAsync() => Task.CompletedTask;
+    public event EventHandler<ReactionRecordingOutcome>? RecordingFailed { add { } remove { } }
+    public Task<ReactionRecordingOutcome> StartRecordingAsync(Guid sessionId, string outputPath, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.Failed, Error: "CameraX is alleen beschikbaar op Android."));
+    public Task<ReactionRecordingOutcome> StopRecordingAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.SessionMismatch));
 }
 #endif

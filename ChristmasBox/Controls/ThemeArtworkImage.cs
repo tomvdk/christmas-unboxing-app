@@ -100,7 +100,7 @@ public sealed class ThemeArtworkImage : Image
             : width < height;
         var translateX = isPortrait
             ? 0
-            : Math.Clamp(width / 2f - renderedWidth / 2f, width - renderedWidth, 0);
+            : CalculateLandscapeTranslation(width, renderedWidth);
         var translateY = (height - renderedHeight) / 2f;
         var matrix = new Android.Graphics.Matrix();
         matrix.SetValues(
@@ -113,4 +113,7 @@ public sealed class ThemeArtworkImage : Image
         platformImage.ImageMatrix = matrix;
 #endif
     }
+
+    internal static float CalculateLandscapeTranslation(int width, float renderedWidth) =>
+        Math.Clamp(width / 2f - renderedWidth / 2f, Math.Min(width - renderedWidth, 0), 0);
 }

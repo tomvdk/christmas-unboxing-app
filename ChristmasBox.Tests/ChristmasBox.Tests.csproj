@@ -40,6 +40,7 @@
     <Compile Include="..\ChristmasBox\Converters\PlaybackOrientationConverter.cs" Link="Converters\PlaybackOrientationConverter.cs" />
     <Compile Include="..\ChristmasBox\Controls\WizardSwipeTracker.cs" Link="Controls\WizardSwipeTracker.cs" />
     <Compile Include="..\ChristmasBox\Controls\UnfoldDialogRequest.cs" Link="Controls\UnfoldDialogRequest.cs" />
+    <Compile Include="..\ChristmasBox\Controls\ThemeArtworkImage.cs" Link="Controls\ThemeArtworkImage.cs" />
     <Compile Include="..\ChristmasBox\Services\ThemeRegistry.cs" Link="Services\ThemeRegistry.cs" />
     <Compile Include="..\ChristmasBox\Services\ThemeManager.cs" Link="Services\ThemeManager.cs" />
     <Compile Include="..\ChristmasBox\Services\ExperienceRepository.cs" Link="Services\ExperienceRepository.cs" />
@@ -49,6 +50,8 @@
     <Compile Include="..\ChristmasBox\Services\IVideoCatalogService.cs" Link="Services\IVideoCatalogService.cs" />
     <Compile Include="..\ChristmasBox\Services\IReactionRecordingTestService.cs" Link="Services\IReactionRecordingTestService.cs" />
     <Compile Include="..\ChristmasBox\Services\ReactionRecordingTestNaming.cs" Link="Services\ReactionRecordingTestNaming.cs" />
+    <Compile Include="..\ChristmasBox\Services\ReactionRecordingSignals.cs" Link="Services\ReactionRecordingSignals.cs" />
+    <Compile Include="..\ChristmasBox\Services\ReactionRecordingSessions.cs" Link="Services\ReactionRecordingSessions.cs" />
     <Compile Include="..\ChristmasBox\Services\VideoCatalogService.cs" Link="Services\VideoCatalogService.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\MainViewModel.cs" Link="ViewModels\MainViewModel.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\DeviceSelectionViewModel.cs" Link="ViewModels\DeviceSelectionViewModel.cs" />

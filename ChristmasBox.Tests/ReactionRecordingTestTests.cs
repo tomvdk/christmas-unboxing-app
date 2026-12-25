@@ -5,6 +5,60 @@ namespace ChristmasBox.Tests;
 public sealed class ReactionRecordingTestTests
 {
     [Fact]
+    public async Task RecordingStartIsConfirmedBeforeCompletion()
+    {
+        var signals = new ReactionRecordingSignals();
+        Assert.False(signals.Started.IsCompleted);
+        signals.OnStarted();
+        await signals.Started;
+        Assert.False(signals.Finalized.IsCompleted);
+        signals.OnFinalized("reaction.mp4", null);
+        Assert.Equal("reaction.mp4", await signals.Finalized);
+    }
+
+    [Fact]
+    public async Task RecordingFailureBeforeStartFailsBothOperations()
+    {
+        var signals = new ReactionRecordingSignals();
+        var failure = new InvalidOperationException("camera failed");
+        signals.OnFinalized("reaction.mp4", failure);
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => signals.Started));
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => signals.Finalized));
+    }
+
+    [Fact]
+    public async Task RecordingFailureAfterStartFailsFinalization()
+    {
+        var signals = new ReactionRecordingSignals();
+        signals.OnStarted();
+        var failure = new InvalidOperationException("camera disconnected");
+        signals.OnFinalized("reaction.mp4", failure);
+        await signals.Started;
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => signals.Finalized));
+    }
+
+    [Fact]
+    public async Task FinalizationBeforeStartIsNotReportedAsSuccess()
+    {
+        var signals = new ReactionRecordingSignals();
+        signals.OnFinalized("reaction.mp4", null);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => signals.Started);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => signals.Finalized);
+    }
+
+    [Fact]
+    public async Task CancelledStartWaitDoesNotCancelFinalization()
+    {
+        var signals = new ReactionRecordingSignals();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signals.Started.WaitAsync(cancellation.Token));
+        signals.OnStarted();
+        signals.OnFinalized("reaction.mp4", null);
+        Assert.Equal("reaction.mp4", await signals.Finalized);
+    }
+
+    [Fact]
     public void LatestRecordingUsesMostRecentRecordingName()
     {
         var root = Path.Combine(Path.GetTempPath(), $"unfold-poc-{Guid.NewGuid():N}");
@@ -52,5 +106,15 @@ public sealed class ReactionRecordingTestTests
     {
         Assert.Throws<ArgumentException>(() =>
             ReactionRecordingTestNaming.CreateRecordingPath("", DateTimeOffset.UtcNow));
+    }
+
+    [Fact]
+    public void RecordingPathsAreUniqueEvenAtTheSameTimestamp()
+    {
+        var timestamp = DateTimeOffset.UtcNow;
+        var first = ReactionRecordingTestNaming.CreateRecordingPath("private", timestamp);
+        var second = ReactionRecordingTestNaming.CreateRecordingPath("private", timestamp);
+
+        Assert.NotEqual(first, second);
     }
 }

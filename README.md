@@ -10,9 +10,19 @@ voor een BLE-doos, met de bestaande Bluetooth- en afspeellogica.
 
 ## Huidige functionaliteit
 
-- **Camera PoC:** open de test via **Camera PoC** in Mijn verhalen. Na een
-  opname opent **Bekijk opname** de nieuwste lokale testopname en toont de
-  duur en bestandsgrootte. De knop meldt ook een ongeldige opname.
+- **Camera PoC:** open de test via **Camera PoC** in Mijn verhalen. Selecteer
+  een catalogusvideo of kies via **Kies MP4** direct een lokaal bestand.
+  Een lokale selectie wordt alleen tijdelijk in de app-cache geplaatst, niet
+  toegevoegd aan de videocatalogus; een verhaal is niet nodig. Kies na
+  toestemming **Test opname + video** om de
+  video fullscreen met geluid af te spelen tijdens een camera-opname zonder
+  geluid. De opname loopt na het video-einde door tot **Stop opname** of
+  **Sluiten**. **Bekijk opname** speelt de nieuwste lokale testopname af en
+  toont duur en bestandsgrootte, of meldt een ongeldige opname. Hardwaretests
+  blijven nodig om de gelijktijdige werking te bevestigen.
+  Camera-opnames hebben een exclusieve sessie en worden met een unieke naam
+  in de privé-appmap opgeslagen; finalisatie moet voltooid zijn voordat een
+  volgende opname kan beginnen.
 - **Mijn verhalen:** maak, open, bewerk, dupliceer en verwijder verhalen.
   Verwijderen vraagt bevestiging en verwijdert de video niet.
 - **Voorbereiden:** kies een opgeslagen verhaal, verbind een Unfold Box en

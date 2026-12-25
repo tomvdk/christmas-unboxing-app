@@ -21,7 +21,7 @@
                               MediaFailed="OnTestPlayerMediaFailed"
                               Volume="1" />
 
-        <Grid Padding="18" RowDefinitions="Auto,*,Auto">
+        <Grid x:Name="PageControls" Padding="18" RowDefinitions="Auto,*,Auto">
             <HorizontalStackLayout Spacing="8">
                 <Button Text="Terug" Clicked="OnBackClicked" />
                 <Label Text="CAMERA RECORDING PoC"
@@ -46,6 +46,19 @@
                                HorizontalOptions="Fill"
                                LineBreakMode="WordWrap" />
                     </HorizontalStackLayout>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Picker x:Name="VideoPicker" Title="Kies een catalogusvideo"
+                                ItemDisplayBinding="{Binding Name}"
+                                SelectedIndexChanged="OnVideoSelectionChanged"
+                                TextColor="White" TitleColor="White" />
+                        <Button x:Name="PickLocalVideoButton" Grid.Column="1"
+                                Text="Kies MP4"
+                                Clicked="OnPickLocalVideoClicked" />
+                    </Grid>
+                    <Button x:Name="CombinedTestButton"
+                            Text="Test opname + video"
+                            IsEnabled="False"
+                            Clicked="OnCombinedTestClicked" />
                     <HorizontalStackLayout Spacing="8">
                         <Button x:Name="StartButton"
                                 Text="Start Recording"
@@ -66,6 +79,16 @@
                            LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
             </Border>
+        </Grid>
+        <Grid x:Name="FullscreenControls" IsVisible="False"
+              Padding="18" RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <Label Text="● OPNAME" TextColor="White" BackgroundColor="#B00020"
+                       Padding="10,6" FontAttributes="Bold"
+                       HorizontalOptions="Start" VerticalOptions="Center" />
+                <Button Grid.Column="1" Text="Stop opname" Clicked="OnStopClicked" />
+                <Button Grid.Column="2" Text="Sluiten" Clicked="OnExitFullscreenClicked" />
+            </Grid>
         </Grid>
     </Grid>
 </ContentPage>

@@ -22,6 +22,6 @@ public static class ReactionRecordingTestNaming
         var directory = Path.Combine(appDataDirectory, "reactions", "poc");
         return Path.Combine(
             directory,
-            $"reaction-{timestamp.UtcDateTime:yyyyMMdd-HHmmss-fff}.mp4");
+            $"reaction-{timestamp.UtcDateTime:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.mp4");
     }
 }
