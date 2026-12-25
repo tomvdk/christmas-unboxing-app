@@ -15,8 +15,10 @@
 
 	<!-- CameraX PoC: camera recording is requested only after explicit consent. -->
 	<uses-permission android:name="android.permission.CAMERA" />
+	<uses-permission android:name="android.permission.RECORD_AUDIO" />
 	<uses-feature android:name="android.hardware.camera" android:required="false" />
 	<uses-feature android:name="android.hardware.camera.front" android:required="false" />
+	<uses-feature android:name="android.hardware.microphone" android:required="false" />
 
 	<!-- De app vereist BLE-hardware -->
 	<uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />

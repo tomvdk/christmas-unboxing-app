@@ -22,23 +22,29 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
     }
 
     public Task<ReactionRecordingOutcome> StartRecordingAsync(
-        Guid sessionId, string outputPath, CancellationToken cancellationToken = default)
+        Guid sessionId, string outputPath, CancellationToken cancellationToken = default,
+        ReactionRecordingOptions? options = null)
     {
         try
         {
+            options ??= new();
+            if (options.ValidationError is { } validationError)
+            {
+                throw new ArgumentException(validationError);
+            }
             if (!Path.IsPathFullyQualified(outputPath))
             {
                 throw new ArgumentException("Een absoluut opnamepad is vereist.");
             }
             var fullPath = Path.GetFullPath(outputPath);
-            var relativePath = Path.GetRelativePath(FileSystem.AppDataDirectory, fullPath);
-            if (Path.IsPathRooted(relativePath) || relativePath == ".."
-                || relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+            var noBackupDirectory = AndroidApplication.Context.NoBackupFilesDir?.AbsolutePath;
+            if ((!IsInsideDirectory(FileSystem.AppDataDirectory, fullPath)
+                 && (noBackupDirectory is null || !IsInsideDirectory(noBackupDirectory, fullPath)))
                 || !string.Equals(Path.GetExtension(fullPath), ".mp4", StringComparison.OrdinalIgnoreCase))
             {
                 throw new ArgumentException("De opname moet een MP4 in de privé-appmap zijn.");
             }
-            return _sessions.StartAsync(sessionId, fullPath, cancellationToken);
+            return _sessions.StartAsync(sessionId, fullPath, cancellationToken, options.Mode);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -50,8 +56,15 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
         Guid sessionId, CancellationToken cancellationToken = default) =>
         _sessions.StopAsync(sessionId, cancellationToken);
 
+    private static bool IsInsideDirectory(string directory, string path)
+    {
+        var relative = Path.GetRelativePath(directory, path);
+        return !Path.IsPathRooted(relative) && relative != ".."
+            && !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+    }
+
     private static async Task<ReactionRecordingRunResult> RunRecordingAsync(
-        Guid sessionId, string path, Action started, CancellationToken stopToken)
+        Guid sessionId, string path, ReactionRecordingMode mode, Action started, CancellationToken stopToken)
     {
         ProcessCameraProvider? provider = null;
         VideoCapture? capture = null;
@@ -61,6 +74,7 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
         AndroidX.Activity.ComponentActivity? activity = null;
         var application = (AndroidApplication)AndroidApplication.Context;
         var finalized = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var audioFailure = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
         var activityStopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var result = new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.Cancelled);
         var released = true;
@@ -100,6 +114,13 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
                 {
                     throw new InvalidOperationException("Er is geen actieve Android-activiteit beschikbaar.");
                 }
+                if (mode == ReactionRecordingMode.VideoWithAudio
+                    && (ContextCompat.CheckSelfPermission(activity, Android.Manifest.Permission.RecordAudio)
+                        != Android.Content.PM.Permission.Granted
+                        || activity.PackageManager?.HasSystemFeature(Android.Content.PM.PackageManager.FeatureMicrophone) != true))
+                {
+                    throw new InvalidOperationException("Microfoonpermissie of microfoon niet beschikbaar.");
+                }
 
                 observer = new ActivityObserver(activity, activityStopped);
                 application.RegisterActivityLifecycleCallbacks(observer);
@@ -113,13 +134,18 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
                 var output = new FileOutputOptions.Builder(new Java.IO.File(path)).Build();
                 var executor = ContextCompat.GetMainExecutor(activity)
                     ?? throw new InvalidOperationException("De Android-uitvoeringsqueue is niet beschikbaar.");
-                var listener = new RecordingListener(started, finalized);
-                recording = recorder.PrepareRecording(activity, output).Start(executor, listener);
+                var listener = new RecordingListener(started, finalized, audioFailure, mode);
+                var pending = recorder.PrepareRecording(activity, output);
+                if (mode == ReactionRecordingMode.VideoWithAudio)
+                {
+                    pending = pending.WithAudioEnabled();
+                }
+                recording = pending.Start(executor, listener);
             });
 
             var stopRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var registration = stopToken.Register(() => stopRequested.TrySetResult());
-            await Task.WhenAny(finalized.Task, stopRequested.Task, activityStopped.Task);
+            await Task.WhenAny(finalized.Task, stopRequested.Task, activityStopped.Task, audioFailure.Task);
 
             Exception? stopError = null;
             if (!finalized.Task.IsCompleted)
@@ -136,9 +162,17 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
 
             var error = await finalized.Task;
             error ??= stopError;
+            if (audioFailure.Task.IsCompletedSuccessfully)
+            {
+                error ??= await audioFailure.Task;
+            }
             if (error is null && activityStopped.Task.IsCompleted && !stopToken.IsCancellationRequested)
             {
                 error = new InvalidOperationException("De Android-activiteit is gestopt tijdens de opname.");
+            }
+            if (error is null && mode == ReactionRecordingMode.VideoWithAudio && !HasAudioTrack(path))
+            {
+                error = new InvalidOperationException("De opname bevat geen geldig geluidsspoor.");
             }
             result = error is null
                 ? new(sessionId, ReactionRecordingStatus.Completed, path)
@@ -216,12 +250,45 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
         return new(result, released);
     }
 
+    private static bool HasAudioTrack(string path)
+    {
+        using var extractor = new Android.Media.MediaExtractor();
+        try
+        {
+            extractor.SetDataSource(path);
+            for (var index = 0; index < extractor.TrackCount; index++)
+            {
+                using var format = extractor.GetTrackFormat(index);
+                if (format?.GetString(Android.Media.MediaFormat.KeyMime)?.StartsWith("audio/", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    extractor.SelectTrack(index);
+                    return extractor.SampleTime >= 0;
+                }
+            }
+            return false;
+        }
+        finally
+        {
+            extractor.Release();
+        }
+    }
+
     private sealed class RecordingListener(
-        Action started, TaskCompletionSource<Exception?> finalized)
+        Action started, TaskCompletionSource<Exception?> finalized,
+        TaskCompletionSource<Exception> audioFailure, ReactionRecordingMode mode)
         : Java.Lang.Object, AndroidX.Core.Util.IConsumer
     {
         public void Accept(Java.Lang.Object? value)
         {
+            if (mode == ReactionRecordingMode.VideoWithAudio && value is VideoRecordEvent recordEvent)
+            {
+                var state = recordEvent.RecordingStats.AudioStats.AudioState;
+                if (state is AudioStats.AudioStateEncoderError or AudioStats.AudioStateSourceError
+                    or AudioStats.AudioStateSourceSilenced or AudioStats.AudioStateMuted)
+                {
+                    audioFailure.TrySetResult(new InvalidOperationException($"Microfoonopname mislukt (status {state})."));
+                }
+            }
             if (value is VideoRecordEvent.Finalize completion)
             {
                 finalized.TrySetResult(completion.Error == 0
@@ -263,7 +330,7 @@ namespace ChristmasBox.Services;
 public sealed class ReactionRecordingTestService : IReactionRecordingTestService
 {
     public event EventHandler<ReactionRecordingOutcome>? RecordingFailed { add { } remove { } }
-    public Task<ReactionRecordingOutcome> StartRecordingAsync(Guid sessionId, string outputPath, CancellationToken cancellationToken = default) =>
+    public Task<ReactionRecordingOutcome> StartRecordingAsync(Guid sessionId, string outputPath, CancellationToken cancellationToken = default, ReactionRecordingOptions? options = null) =>
         Task.FromResult(new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.Failed, Error: "CameraX is alleen beschikbaar op Android."));
     public Task<ReactionRecordingOutcome> StopRecordingAsync(Guid sessionId, CancellationToken cancellationToken = default) =>
         Task.FromResult(new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.SessionMismatch));

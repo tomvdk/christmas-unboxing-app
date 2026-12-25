@@ -5,6 +5,7 @@ using ChristmasBox.Services;
 using ChristmasBox.ViewModels;
 using CommunityToolkit.Maui.Core;
 using CommunityToolkit.Maui.Views;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,6 +43,7 @@ public partial class MainPage : ContentPage
     private CancellationTokenSource? _importCancellation;
     private CancellationTokenSource? _endingTransitionCancellation;
     private Task? _initialPageLoad;
+    private int _recordingPreflightRevision;
     private bool? _isCompactWizard;
     private VisualElement[] _revealingChoices = [];
 #if ANDROID
@@ -66,6 +68,14 @@ public partial class MainPage : ContentPage
         _videoCatalogService = videoCatalogService;
         _experienceRepository = experienceRepository;
         _services = services;
+        ReactionRecordingEnabled.CheckedChanged += OnReactionRecordingEnabledChanged;
+        DeveloperRecordingConsent.CheckedChanged += OnDeveloperConsentChanged;
+        DeveloperAudioMode.CheckedChanged += OnDeveloperAudioModeChanged;
+        var readyCommand = new AsyncRelayCommand(EnterRecordingReadyModeAsync,
+            () => _viewModel.SetReadyForBoxingCommand.CanExecute(null));
+        PreparationReadyButton.Command = readyCommand;
+        _viewModel.SetReadyForBoxingCommand.CanExecuteChanged +=
+            (_, _) => readyCommand.NotifyCanExecuteChanged();
         SummaryPreviewContainer.SizeChanged += OnSummaryPreviewSizeChanged;
         Resources["VideoTemplate"] = new DataTemplate(() =>
         {
@@ -117,6 +127,7 @@ public partial class MainPage : ContentPage
         }
         _readyRequestCancellation = new CancellationTokenSource();
         _isPreparedExperience = true;
+        ResetDeveloperRecordingPreflight();
         _returnToLibraryOnResume = false;
         _wizardViewModel.CurrentStep = WizardStep.Summary;
         Preparation.Start();
@@ -125,6 +136,7 @@ public partial class MainPage : ContentPage
 
     public void CancelReadyRequest()
     {
+        ResetDeveloperRecordingPreflight();
         _isPreparedExperience = false;
         _returnToLibraryOnResume = false;
         _readyRequestCancellation?.Cancel();
@@ -180,6 +192,10 @@ public partial class MainPage : ContentPage
         _isActive = true;
         _lastOrientationVideo = _viewModel.SelectedVideo;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        if (_viewModel.ReactionRecording is { } recording)
+        {
+            recording.PropertyChanged += OnReactionRecordingPropertyChanged;
+        }
         _wizardViewModel.PropertyChanged += OnWizardViewModelPropertyChanged;
         _viewModel.BoxClosed += OnBoxClosed;
 #if ANDROID
@@ -339,12 +355,19 @@ public partial class MainPage : ContentPage
         {
             CancelReadyRequest();
         }
+        else
+        {
+            _recordingPreflightRevision++;
+        }
         DialogHost.CancelImmediately();
         CancelChoiceReveal();
         _wizardViewModel.CloseEndingPreviewCommand.Execute(null);
         CancelEndingTransition();
         _viewModel.ResetToWaiting();
-        _viewModel.CancelReadyMode();
+        if (!_showingDeviceSelection)
+        {
+            _viewModel.CancelReadyMode();
+        }
         _videoPlayer?.Stop();
         _previewPlayer?.Stop();
         _preparedVideoFileName = null;
@@ -363,6 +386,10 @@ public partial class MainPage : ContentPage
         SetPresentationMode(false, false);
         _isActive = false;
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        if (_viewModel.ReactionRecording is { } recording)
+        {
+            recording.PropertyChanged -= OnReactionRecordingPropertyChanged;
+        }
         _wizardViewModel.PropertyChanged -= OnWizardViewModelPropertyChanged;
         _viewModel.BoxClosed -= OnBoxClosed;
         _confirmationCancellation?.Cancel();
@@ -803,18 +830,28 @@ public partial class MainPage : ContentPage
     private void EnsureUnboxingVolume()
     {
 #if ANDROID
-        var audio = GetActivity().GetSystemService(Android.Content.Context.AudioService)
+        var audio = GetActivity().GetSystemService(
+            Android.Content.Context.AudioService)
             as Android.Media.AudioManager
-            ?? throw new InvalidOperationException("De audio-instellingen zijn niet beschikbaar.");
+            ?? throw new InvalidOperationException(
+                "De audio-instellingen zijn niet beschikbaar.");
+
         var current = audio.GetStreamVolume(Android.Media.Stream.Music);
         var maximum = audio.GetStreamMaxVolume(Android.Media.Stream.Music);
-        var target = MainViewModel.GetUnboxingVolume(current, maximum);
-        if (target > current)
+
+        var target = (int)Math.Ceiling(maximum * 0.60);
+
+        if (current != target)
         {
-            audio.SetStreamVolume(Android.Media.Stream.Music, target, default);
-            if (audio.GetStreamVolume(Android.Media.Stream.Music) < target)
+            audio.SetStreamVolume(
+                Android.Media.Stream.Music,
+                target,
+                default);
+
+            if (audio.GetStreamVolume(Android.Media.Stream.Music) != target)
             {
-                throw new InvalidOperationException("Het mediavolume kon niet tot 50% worden verhoogd.");
+                throw new InvalidOperationException(
+                    "Het mediavolume kon niet op 60% worden ingesteld.");
             }
         }
 #endif
@@ -826,9 +863,26 @@ public partial class MainPage : ContentPage
         if (_isActive)
         {
             GetActivity().SetPlaybackBrightness(!_viewModel.IsReadyForBoxing ? null
-                : _viewModel.CurrentState == BoxState.Waiting && !ReadyMessage.IsVisible ? 0f : 0.8f);
+                : _viewModel.CurrentState == BoxState.Waiting && !ReadyMessage.IsVisible
+                    && _viewModel.ReactionRecording?.IsIndicatorVisible != true ? 0f : 0.8f);
         }
+
 #endif
+    }
+
+    private void OnReactionRecordingPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ReactionRecordingCoordinator.IsIndicatorVisible))
+        {
+            try
+            {
+                ApplyPlaybackBrightness();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Helderheid voor opname-indicator instellen mislukt.");
+            }
+        }
     }
 
     private async Task ShowReadyMessageAsync()
@@ -969,6 +1023,7 @@ public partial class MainPage : ContentPage
 
     private void OnWindowStopped(object? sender, EventArgs e)
     {
+        ResetDeveloperRecordingPreflight();
         if (_isPreparedExperience)
         {
             _returnToLibraryOnResume = true;
@@ -986,6 +1041,239 @@ public partial class MainPage : ContentPage
         _viewModel.ResetToWaiting();
         _viewModel.CancelReadyMode();
     }
+
+    private void ResetDeveloperRecordingPreflight()
+    {
+        _recordingPreflightRevision++;
+        _viewModel.ReactionRecording?.EndPreparation();
+        ReactionRecordingEnabled.IsChecked = false;
+        DeveloperRecordingConsent.IsChecked = false;
+        DeveloperVideoOnlyMode.IsChecked = true;
+        DeveloperPreflightStatus.Text = "Bevestig de toestemming en controleer de camera.";
+    }
+
+    private void OnReactionRecordingEnabledChanged(object? sender, CheckedChangedEventArgs e)
+    {
+        ReactionRecordingOptionsPanel.IsVisible = e.Value;
+        if (!e.Value)
+        {
+            DeveloperRecordingConsent.IsChecked = false;
+            DeveloperVideoOnlyMode.IsChecked = true;
+        }
+        InvalidateDeveloperPreflight();
+    }
+
+    private void OnDeveloperConsentChanged(object? sender, CheckedChangedEventArgs e)
+    {
+        _recordingPreflightRevision++;
+        _viewModel.ReactionRecording?.EndPreparation();
+        if (e.Value && _isPreparedExperience && _isActive)
+        {
+            _logger.LogInformation("Preparer declared that the recipient verbally consented for this preparation.");
+        }
+        DeveloperPreflightStatus.Text = e.Value
+            ? "Controleer de camera voordat je klaarmaakt."
+            : "Opname uit: toestemming en cameracontrole zijn vereist.";
+    }
+
+    private void OnDeveloperAudioModeChanged(object? sender, CheckedChangedEventArgs e)
+    {
+        DeveloperRecordingConsent.IsChecked = false;
+        InvalidateDeveloperPreflight();
+    }
+
+    private void InvalidateDeveloperPreflight()
+    {
+        _recordingPreflightRevision++;
+        _viewModel.ReactionRecording?.EndPreparation();
+        DeveloperPreflightStatus.Text = "Controleer de toestemming en camera opnieuw.";
+    }
+
+    private async Task EnterRecordingReadyModeAsync()
+    {
+        if (!ReactionRecordingEnabled.IsChecked)
+        {
+            _viewModel.ReactionRecording?.EndPreparation();
+            if (_isActive && _isPreparedExperience && _viewModel.SetReadyForBoxingCommand.CanExecute(null))
+            {
+                _viewModel.SetReadyForBoxingCommand.Execute(null);
+            }
+            return;
+        }
+        if (!DeveloperRecordingConsent.IsChecked)
+        {
+            DeveloperPreflightStatus.Text = "Bevestig de toestemming van de ontvanger of schakel reactie opnemen uit.";
+            return;
+        }
+
+        var revision = _recordingPreflightRevision;
+        var recording = _viewModel.ReactionRecording;
+        if (recording is null)
+        {
+            _logger.LogError("Reaction recording unavailable: coordinator is missing.");
+            DeveloperPreflightStatus.Text = "Opnamecontrole niet beschikbaar. Schakel reactie opnemen uit om verder te gaan.";
+            return;
+        }
+
+        bool approved;
+        try
+        {
+            approved = await recording.VerifyReadyPreflightAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "CAMERA-permissie controleren voor de gereedstand mislukt.");
+            if (revision == _recordingPreflightRevision && _isActive && _isPreparedExperience)
+            {
+                _viewModel.ReactionRecording?.EndPreparation();
+                DeveloperPreflightStatus.Text = $"Permissie controleren mislukt: {ex.Message}. Schakel reactie opnemen uit om verder te gaan.";
+            }
+            return;
+        }
+
+        if (!approved)
+        {
+            if (revision == _recordingPreflightRevision && _isActive && _isPreparedExperience)
+            {
+                _logger.LogWarning("Ready blocked: recording preflight or CAMERA permission is missing.");
+                recording.EndPreparation();
+                DeveloperPreflightStatus.Text = "Controleer de toestemming en permissies opnieuw of schakel reactie opnemen uit.";
+            }
+            return;
+        }
+
+        if (revision == _recordingPreflightRevision && _isActive && _isPreparedExperience
+            && ReactionRecordingEnabled.IsChecked && DeveloperRecordingConsent.IsChecked
+            && _viewModel.SetReadyForBoxingCommand.CanExecute(null))
+        {
+            _viewModel.SetReadyForBoxingCommand.Execute(null);
+        }
+    }
+
+    private async void OnDeveloperPreflightClicked(object? sender, EventArgs e)
+    {
+        if (!ReactionRecordingEnabled.IsChecked || !DeveloperRecordingConsent.IsChecked || !_isPreparedExperience || !_isActive)
+        {
+            DeveloperPreflightStatus.Text = "Bevestig eerst de toestemming van de persoon in beeld.";
+            return;
+        }
+        var revision = ++_recordingPreflightRevision;
+        var withAudio = DeveloperAudioMode.IsChecked;
+        DeveloperPreflightButton.IsEnabled = false;
+        _viewModel.ReactionRecording?.EndPreparation();
+        try
+        {
+            var permission = await Permissions.RequestAsync<Permissions.Camera>();
+            if (revision != _recordingPreflightRevision || !_isActive || !_isPreparedExperience
+                || _viewModel.IsReadyForBoxing || !ReactionRecordingEnabled.IsChecked || !DeveloperRecordingConsent.IsChecked)
+            {
+                return;
+            }
+            if (permission != PermissionStatus.Granted)
+            {
+                _logger.LogWarning("Reaction recording unavailable: CAMERA permission denied.");
+                DeveloperPreflightStatus.Text = "CAMERA-permissie geweigerd. Schakel reactie opnemen uit om zonder opname door te gaan.";
+                return;
+            }
+#if ANDROID
+            var available = await Task.Run(() =>
+            {
+                var context = Android.App.Application.Context;
+                var provider = AndroidX.Camera.Lifecycle.ProcessCameraProvider.GetInstance(context).Get()
+                    as AndroidX.Camera.Lifecycle.ProcessCameraProvider
+                    ?? throw new InvalidOperationException("CameraX-provider niet beschikbaar.");
+                return provider.HasCamera(AndroidX.Camera.Core.CameraSelector.DefaultFrontCamera);
+            });
+#else
+            var available = false;
+#endif
+            if (revision != _recordingPreflightRevision || !_isActive || !_isPreparedExperience
+                || _viewModel.IsReadyForBoxing || !ReactionRecordingEnabled.IsChecked || !DeveloperRecordingConsent.IsChecked)
+            {
+                return;
+            }
+            if (!available)
+            {
+                _logger.LogWarning("Reaction recording unavailable: front camera not found.");
+                DeveloperPreflightStatus.Text = "Geen frontcamera beschikbaar. Schakel reactie opnemen uit om zonder opname door te gaan.";
+                return;
+            }
+            if (withAudio)
+            {
+#if ANDROID
+                var context = Android.App.Application.Context;
+                var microphoneAvailable = context.PackageManager?.HasSystemFeature(Android.Content.PM.PackageManager.FeatureMicrophone) == true;
+                if (microphoneAvailable && OperatingSystem.IsAndroidVersionAtLeast(23))
+                {
+                    microphoneAvailable = context.GetSystemService(Android.Content.Context.AudioService) is Android.Media.AudioManager audioManager
+                        && audioManager.GetDevices(Android.Media.GetDevicesTargets.Inputs)?.Length > 0;
+                }
+#else
+                var microphoneAvailable = false;
+#endif
+                if (!microphoneAvailable)
+                {
+                    DeveloperPreflightStatus.Text = "Microfoon niet beschikbaar. Kies 'Zonder geluid' of schakel reactie opnemen uit.";
+                    return;
+                }
+                var microphonePermission = await Permissions.RequestAsync<Permissions.Microphone>();
+                if (revision != _recordingPreflightRevision || !_isActive || !_isPreparedExperience
+                    || _viewModel.IsReadyForBoxing || !ReactionRecordingEnabled.IsChecked
+                    || !DeveloperRecordingConsent.IsChecked || !DeveloperAudioMode.IsChecked)
+                {
+                    return;
+                }
+                if (microphonePermission != PermissionStatus.Granted)
+                {
+                    _logger.LogWarning("Reaction audio unavailable: microphone permission denied.");
+                    DeveloperPreflightStatus.Text = "Microfoonpermissie geweigerd. Kies 'Zonder geluid' of schakel reactie opnemen uit.";
+                    return;
+                }
+            }
+#if ANDROID
+            if (Android.App.Application.Context.NoBackupFilesDir?.AbsolutePath is null)
+            {
+                _logger.LogWarning("Reaction recording unavailable: no-backup storage not found.");
+                DeveloperPreflightStatus.Text = "Privéopslag niet beschikbaar. Schakel reactie opnemen uit om zonder opname door te gaan.";
+                return;
+            }
+#endif
+            var recording = _viewModel.ReactionRecording
+                ?? throw new InvalidOperationException("De opnamecoördinator is niet beschikbaar.");
+            recording.ApprovePreflight(DeveloperRecordingConsent.IsChecked, IsRecordingIndicatorVisibleAsync,
+                new(withAudio ? ReactionRecordingMode.VideoWithAudio : ReactionRecordingMode.VideoOnly,
+                    withAudio && DeveloperRecordingConsent.IsChecked));
+            _logger.LogInformation("Preparer's consent declaration and camera preflight accepted.");
+            DeveloperPreflightStatus.Text = "Verklaring bevestigd en camera gecontroleerd; opname staat aan voor deze voorbereiding.";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Camera-preflight mislukt.");
+            if (revision == _recordingPreflightRevision)
+            {
+                DeveloperPreflightStatus.Text = $"Camera controleren mislukt: {ex.Message}. Schakel reactie opnemen uit om verder te gaan.";
+            }
+        }
+        finally
+        {
+            DeveloperPreflightButton.IsEnabled = true;
+        }
+    }
+
+    private void OnStopReactionRecordingClicked(object? sender, EventArgs e) =>
+        _viewModel.ReactionRecording?.StopByUser();
+
+    private Task<bool> IsRecordingIndicatorVisibleAsync() => MainThread.InvokeOnMainThreadAsync(() =>
+    {
+#if ANDROID
+        return _isActive && _isPreparedExperience && _viewModel.IsReadyForBoxing
+            && RecordingIndicator.IsVisible
+            && Platform.CurrentActivity?.Window?.Attributes?.ScreenBrightness > 0
+            && RecordingIndicator.Handler?.PlatformView is Android.Views.View { IsShown: true };
+#else
+        return false;
+#endif
+    });
 
     private void OnWindowResumed(object? sender, EventArgs e)
     {

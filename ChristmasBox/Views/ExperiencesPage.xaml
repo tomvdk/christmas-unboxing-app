@@ -20,8 +20,6 @@
                 <Label Text="Mijn verhalen" FontSize="24" FontAttributes="Bold"
                        TextColor="White" VerticalOptions="Center" />
                 <HorizontalStackLayout Grid.Column="1" Spacing="8">
-                    <Button Text="Camera PoC" Clicked="OnCameraPocClicked"
-                            IsEnabled="{Binding IsNotBusy}" />
                     <Button Text="+ Nieuw verhaal" Clicked="OnNewClicked"
                             IsEnabled="{Binding IsNotBusy}" />
                 </HorizontalStackLayout>

@@ -265,6 +265,42 @@
                         </VerticalStackLayout>
 
                         <VerticalStackLayout IsVisible="{Binding IsSummaryStep}" Spacing="14">
+                            <VerticalStackLayout IsVisible="{Binding Source={x:Reference Page}, Path=Preparation.IsActive, x:DataType=views:MainPage}">
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Capture the Moment" FontSize="18" FontAttributes="Bold"
+                                           TextColor="{DynamicResource TextPrimaryColor}" />
+                                    <Label Text="Bewaar de reactie op jouw verhaal." FontSize="13"
+                                           TextColor="{DynamicResource TextSecondaryColor}" />
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                        <CheckBox x:Name="ReactionRecordingEnabled" />
+                                        <Label Grid.Column="1" Text="Reactie opnemen"
+                                               FontSize="13" TextColor="{DynamicResource TextPrimaryColor}" VerticalOptions="Center" />
+                                    </Grid>
+                                    <VerticalStackLayout x:Name="ReactionRecordingOptionsPanel" IsVisible="False" Spacing="4">
+                                        <Label Text="Geluid opnemen" FontSize="13" FontAttributes="Bold"
+                                               TextColor="{DynamicResource TextPrimaryColor}" />
+                                        <HorizontalStackLayout Spacing="8">
+                                            <RadioButton x:Name="DeveloperVideoOnlyMode" GroupName="RecordingMode"
+                                                         Content="Zonder geluid" IsChecked="True" TextColor="{DynamicResource TextPrimaryColor}" />
+                                            <RadioButton x:Name="DeveloperAudioMode" GroupName="RecordingMode"
+                                                         Content="Met geluid" TextColor="{DynamicResource TextPrimaryColor}" />
+                                        </HorizontalStackLayout>
+                                        <Label Text="De frontcamera legt het uitpakmoment vast. Met geluid worden ook stemmen en omgevingsgeluiden opgenomen; de video kan hoorbaar zijn."
+                                               FontSize="12" TextColor="{DynamicResource TextSecondaryColor}" />
+                                        <Label Text="De opname komt in de galerij van dit toestel. Galerij-apps kunnen volgens de apparaatinstellingen een back-up maken."
+                                               FontSize="12" TextColor="{DynamicResource TextSecondaryColor}" />
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+                                            <CheckBox x:Name="DeveloperRecordingConsent" />
+                                            <Label Grid.Column="1" Text="Ik bevestig dat de ontvanger is geïnformeerd en mondeling toestemming heeft gegeven voor opname, ook van geluid indien gekozen."
+                                                   FontSize="13" TextColor="{DynamicResource TextPrimaryColor}" VerticalOptions="Center" />
+                                        </Grid>
+                                        <Button x:Name="DeveloperPreflightButton" Text="Controleer camera en toestemming"
+                                                Clicked="OnDeveloperPreflightClicked" />
+                                        <Label x:Name="DeveloperPreflightStatus" FontSize="12" TextColor="{DynamicResource TextSecondaryColor}"
+                                               Text="Bevestig de toestemming en controleer de camera." />
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
                             <Entry x:Name="ExperienceNameEntry" Text="{Binding ExperienceName, Mode=TwoWay}"
                                    Placeholder="Naam van je verhaal"
                                    TextColor="{DynamicResource TextPrimaryColor}"
@@ -432,7 +468,7 @@
                                 <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
                             </Button.Shadow>
                         </Button>
-                        <Button Grid.Column="1" Text="Klaarzetten"
+                        <Button x:Name="PreparationReadyButton" Grid.Column="1" Text="Klaarzetten"
                                 Command="{Binding Experience.SetReadyForBoxingCommand}"
                                 Style="{StaticResource WizardPrimaryButtonStyle}">
                             <Button.Shadow>
@@ -548,6 +584,22 @@
                 <Label Text="Je verhaal voorbereiden…" TextColor="White" HorizontalTextAlignment="Center" />
             </VerticalStackLayout>
         </Grid>
+        <Border x:Name="RecordingIndicator" Margin="16,40,16,16" Padding="10,5"
+                HorizontalOptions="Start" VerticalOptions="Start"
+                BackgroundColor="#D9000000" StrokeShape="RoundRectangle 10"
+                IsVisible="{Binding Experience.ReactionRecording.IsIndicatorVisible}">
+            <HorizontalStackLayout Spacing="0">
+                <Label Text="{Binding Experience.ReactionRecording.IndicatorText}"
+                       TextColor="#FF5555" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />
+                <Button Text="&#x25A0;" Clicked="OnStopReactionRecordingClicked"
+                        WidthRequest="44" HeightRequest="44"
+                        MinimumWidthRequest="44" MinimumHeightRequest="44"
+                        Padding="0" FontSize="14" TextColor="White"
+                        BackgroundColor="Transparent" BorderWidth="0"
+                        IsVisible="{Binding Experience.ReactionRecording.CanStopRecording}"
+                        SemanticProperties.Description="Opname stoppen" />
+            </HorizontalStackLayout>
+        </Border>
         <controls:UnfoldDialog x:Name="DialogHost" />
     </Grid>
 </ContentPage>

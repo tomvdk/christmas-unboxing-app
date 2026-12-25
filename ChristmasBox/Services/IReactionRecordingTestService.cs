@@ -1,5 +1,24 @@
 namespace ChristmasBox.Services;
 
+public enum ReactionRecordingMode
+{
+    VideoOnly,
+    VideoWithAudio
+}
+
+public sealed record ReactionRecordingOptions(
+    ReactionRecordingMode Mode = ReactionRecordingMode.VideoOnly,
+    bool MicrophoneConsent = false)
+{
+    public string? ValidationError => Mode switch
+    {
+        ReactionRecordingMode.VideoOnly => null,
+        ReactionRecordingMode.VideoWithAudio when MicrophoneConsent => null,
+        ReactionRecordingMode.VideoWithAudio => "Toestemming voor microfoonopname is vereist.",
+        _ => "De opnamemodus is ongeldig."
+    };
+}
+
 public enum ReactionRecordingStatus
 {
     Started,
@@ -20,7 +39,8 @@ public interface IReactionRecordingTestService
 {
     event EventHandler<ReactionRecordingOutcome>? RecordingFailed;
     Task<ReactionRecordingOutcome> StartRecordingAsync(
-        Guid sessionId, string outputPath, CancellationToken cancellationToken = default);
+        Guid sessionId, string outputPath, CancellationToken cancellationToken = default,
+        ReactionRecordingOptions? options = null);
     Task<ReactionRecordingOutcome> StopRecordingAsync(
         Guid sessionId, CancellationToken cancellationToken = default);
 }

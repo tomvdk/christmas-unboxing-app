@@ -5,6 +5,33 @@ namespace ChristmasBox.Tests;
 public sealed class ReactionRecordingSessionsTests
 {
     [Fact]
+    public async Task SequentialSessionsPassTheirOwnRecordingModeToNativeCamera()
+    {
+        var firstCamera = new FakeCamera();
+        var secondCamera = new FakeCamera();
+        var calls = 0;
+        var sessions = new ReactionRecordingSessions((id, path, mode, started, stop) =>
+            (++calls == 1 ? firstCamera : secondCamera).RunAsync(id, path, mode, started, stop));
+        var audioId = Guid.NewGuid();
+        var audioStart = sessions.StartAsync(audioId, "audio.mp4", mode: ReactionRecordingMode.VideoWithAudio);
+        Assert.Equal(ReactionRecordingMode.VideoWithAudio, firstCamera.Mode);
+        firstCamera.Started();
+        await audioStart;
+        var audioStop = sessions.StopAsync(audioId);
+        firstCamera.Complete(ReactionRecordingStatus.Completed);
+        await audioStop;
+
+        var videoId = Guid.NewGuid();
+        var videoStart = sessions.StartAsync(videoId, "video.mp4");
+        Assert.Equal(ReactionRecordingMode.VideoOnly, secondCamera.Mode);
+        secondCamera.Started();
+        await videoStart;
+        var videoStop = sessions.StopAsync(videoId);
+        secondCamera.Complete(ReactionRecordingStatus.Completed);
+        await videoStop;
+    }
+
+    [Fact]
     public async Task StartAndDuplicateStopsShareFinalizationAndBlockOtherStarts()
     {
         var camera = new FakeCamera();
@@ -54,7 +81,7 @@ public sealed class ReactionRecordingSessionsTests
         var launch = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var runCount = 0;
-        var sessions = new ReactionRecordingSessions(async (id, path, started, stop) =>
+        var sessions = new ReactionRecordingSessions(async (id, path, mode, started, stop) =>
         {
             Interlocked.Increment(ref runCount);
             started();
@@ -82,8 +109,8 @@ public sealed class ReactionRecordingSessionsTests
         var firstCamera = new FakeCamera();
         var secondCamera = new FakeCamera();
         var calls = 0;
-        var sessions = new ReactionRecordingSessions((id, path, started, stop) =>
-            (++calls == 1 ? firstCamera : secondCamera).RunAsync(id, path, started, stop));
+        var sessions = new ReactionRecordingSessions((id, path, mode, started, stop) =>
+            (++calls == 1 ? firstCamera : secondCamera).RunAsync(id, path, mode, started, stop));
         var first = sessions.StartAsync(Guid.NewGuid(), "first.mp4");
         firstCamera.Complete(ReactionRecordingStatus.Failed, error: "permission revoked");
         Assert.Equal("permission revoked", (await first).Error);
@@ -168,8 +195,8 @@ public sealed class ReactionRecordingSessionsTests
         var firstCamera = new FakeCamera();
         var secondCamera = new FakeCamera();
         var calls = 0;
-        var sessions = new ReactionRecordingSessions((id, path, started, stop) =>
-            (++calls == 1 ? firstCamera : secondCamera).RunAsync(id, path, started, stop));
+        var sessions = new ReactionRecordingSessions((id, path, mode, started, stop) =>
+            (++calls == 1 ? firstCamera : secondCamera).RunAsync(id, path, mode, started, stop));
         var firstId = Guid.NewGuid();
         var firstStart = sessions.StartAsync(firstId, "first.mp4");
         firstCamera.Started();
@@ -198,8 +225,8 @@ public sealed class ReactionRecordingSessionsTests
         var camera = new FakeCamera();
         var nextCamera = new FakeCamera();
         var calls = 0;
-        var sessions = new ReactionRecordingSessions((id, path, started, stop) =>
-            (++calls == 1 ? camera : nextCamera).RunAsync(id, path, started, stop));
+        var sessions = new ReactionRecordingSessions((id, path, mode, started, stop) =>
+            (++calls == 1 ? camera : nextCamera).RunAsync(id, path, mode, started, stop));
         var notification = new TaskCompletionSource<ReactionRecordingOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         sessions.RecordingFailed += (_, outcome) => notification.TrySetResult(outcome);
         var id = Guid.NewGuid();
@@ -240,7 +267,7 @@ public sealed class ReactionRecordingSessionsTests
         var cleanupEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cleanupFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var cleanupCount = 0;
-        var sessions = new ReactionRecordingSessions(async (id, path, started, stop) =>
+        var sessions = new ReactionRecordingSessions(async (id, path, mode, started, stop) =>
         {
             started();
             await nativeFinalized.Task;
@@ -273,11 +300,13 @@ public sealed class ReactionRecordingSessionsTests
 
         public bool StopRequested => _stopCount != 0;
         public int StopCount => _stopCount;
+        public ReactionRecordingMode Mode { get; private set; }
 
-        public Task<ReactionRecordingRunResult> RunAsync(Guid id, string path, Action started, CancellationToken stop)
+        public Task<ReactionRecordingRunResult> RunAsync(Guid id, string path, ReactionRecordingMode mode, Action started, CancellationToken stop)
         {
             _id = id;
             _path = path;
+            Mode = mode;
             _started = started;
             stop.Register(() => Interlocked.Increment(ref _stopCount));
             return _finished.Task;

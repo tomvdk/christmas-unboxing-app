@@ -14,6 +14,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IBluetoothService _bluetoothService;
     private readonly IVideoCatalogService _videoCatalogService;
     private readonly ThemeManager _themeManager;
+    private readonly Func<bool> _supportsVideo;
     private bool _updatingThemeSelection;
     private CancellationTokenSource? _videoStartCancellation;
     private int _playbackRevision;
@@ -121,11 +122,14 @@ public partial class MainViewModel : ObservableObject
     private string _statusText = "Every gift has a story.";
 
     public MainViewModel(IBluetoothService bluetoothService, IVideoCatalogService videoCatalogService,
-        ThemeManager themeManager)
+        ThemeManager themeManager, ReactionRecordingCoordinator? reactionRecording = null,
+        Func<bool>? supportsVideo = null)
     {
         _bluetoothService = bluetoothService;
         _videoCatalogService = videoCatalogService;
         _themeManager = themeManager;
+        ReactionRecording = reactionRecording;
+        _supportsVideo = supportsVideo ?? (() => DeviceInfo.Version.Major >= 8);
         _selectedTheme = themeManager.CurrentTheme;
         _selectedThemeCategory = _selectedTheme.Category;
         _selectedThemeVariant = _selectedTheme.Variant;
@@ -159,6 +163,7 @@ public partial class MainViewModel : ObservableObject
         Enum.GetValues<PlaybackOrientation>();
 
     public event EventHandler? BoxClosed;
+    public ReactionRecordingCoordinator? ReactionRecording { get; }
 
     public bool IsStatusVisible => !IsVideoVisible && !IsReadyForBoxing && !IsEndingVisible;
 
@@ -284,6 +289,7 @@ public partial class MainViewModel : ObservableObject
         IsReadyForBoxing = false;
         IsSelectedVideoPrepared = false;
         StatusText = $"Video afspelen mislukt: {message}";
+        ReactionRecording?.EndPreparation();
     }
 
     public void CancelReadyMode()
@@ -292,6 +298,7 @@ public partial class MainViewModel : ObservableObject
         IsReadyForBoxing = false;
         CurrentExperience = null;
         StatusText = IsConnected ? "Every gift has a story." : "Niet verbonden met een Unfold Box.";
+        ReactionRecording?.EndPreparation();
     }
 
     public void RefreshConnection()
@@ -482,19 +489,22 @@ public partial class MainViewModel : ObservableObject
                     break;
                 }
 
-                if (DeviceInfo.Version.Major < 8)
+                if (!_supportsVideo())
                 {
                     IsReadyForBoxing = false;
                     StatusText = "Video vereist Android 8.0 of hoger.";
+                    ReactionRecording?.EndPreparation();
                     break;
                 }
 
                 StatusText = string.Empty;
                 CurrentState = BoxState.Starting;
                 _ = StartVideoAfterDelayAsync();
+                ReactionRecording?.AcceptedOpen();
                 break;
             case BoxEventType.BoxClosed:
                 ResetToWaiting();
+                ReactionRecording?.AcceptedClose();
                 BoxClosed?.Invoke(this, EventArgs.Empty);
                 break;
             default:
