@@ -4,6 +4,8 @@ using AndroidX.Camera.Core;
 using AndroidX.Camera.Lifecycle;
 using AndroidX.Camera.Video;
 using AndroidX.Core.Content;
+using ChristmasBox.Controls;
+using AndroidX.Camera.View;
 using AndroidApplication = Android.App.Application;
 using Bundle = Android.OS.Bundle;
 
@@ -44,7 +46,7 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
             {
                 throw new ArgumentException("De opname moet een MP4 in de privé-appmap zijn.");
             }
-            return _sessions.StartAsync(sessionId, fullPath, cancellationToken, options.Mode);
+            return _sessions.StartAsync(sessionId, fullPath, cancellationToken, options);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -64,10 +66,11 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
     }
 
     private static async Task<ReactionRecordingRunResult> RunRecordingAsync(
-        Guid sessionId, string path, ReactionRecordingMode mode, Action started, CancellationToken stopToken)
+        Guid sessionId, string path, ReactionRecordingOptions options, Action started, CancellationToken stopToken)
     {
         ProcessCameraProvider? provider = null;
         VideoCapture? capture = null;
+        Preview? preview = null;
         Recorder? recorder = null;
         Recording? recording = null;
         ActivityObserver? observer = null;
@@ -75,13 +78,22 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
         var application = (AndroidApplication)AndroidApplication.Context;
         var finalized = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var audioFailure = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var previewFailure = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
         var activityStopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var result = new ReactionRecordingOutcome(sessionId, ReactionRecordingStatus.Cancelled);
         var released = true;
+        var mode = options.Mode;
+        var previewTarget = options.Preview as CameraRecordingPreview;
+        Action<Guid>? surfaceLost = null;
+        Action<Guid>? surfaceRevoked = null;
 
         try
         {
             stopToken.ThrowIfCancellationRequested();
+            if (options.Preview is not null && previewTarget is null)
+            {
+                throw new InvalidOperationException("Het cameravoorbeeld is niet beschikbaar.");
+            }
             if (File.Exists(path))
             {
                 throw new IOException("Het opnamebestand bestaat al.");
@@ -128,13 +140,86 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
                     .SetQualitySelector(QualitySelector.From(Quality.Hd!))
                     .Build();
                 capture = VideoCapture.WithOutput(recorder);
-                provider.BindToLifecycle(activity, CameraSelector.DefaultFrontCamera, capture);
+                if (previewTarget is not null)
+                {
+                    if (!previewTarget.IsArmed(sessionId))
+                    {
+                        throw new InvalidOperationException("Het cameravoorbeeld hoort niet bij deze sessie.");
+                    }
+                    surfaceLost = id =>
+                    {
+                        if (id == sessionId)
+                        {
+                            previewFailure.TrySetResult(new InvalidOperationException("Het cameravoorbeeld is onderbroken."));
+                        }
+                    };
+                    previewTarget.SurfaceLost += surfaceLost;
+                    surfaceRevoked = id =>
+                    {
+                        if (id != sessionId || preview is null)
+                        {
+                            return;
+                        }
+                        try
+                        {
+                            preview.SurfaceProvider = null;
+                        }
+                        catch (Exception ex) when (ex is Java.Lang.Exception or InvalidOperationException)
+                        {
+                            previewFailure.TrySetResult(ex);
+                        }
+                    };
+                    previewTarget.SurfaceRevoked += surfaceRevoked;
+                    preview = new Preview.Builder().Build();
+                    try
+                    {
+                        provider.BindToLifecycle(activity, CameraSelector.DefaultFrontCamera, preview, capture);
+                    }
+                    catch (Exception ex) when (ex is Java.Lang.Exception or InvalidOperationException)
+                    {
+                        provider.Unbind(preview, capture);
+                        preview.Dispose();
+                        preview = null;
+                        previewTarget.RecordingStopped(sessionId, $"Cameravoorbeeld niet beschikbaar: {ex.Message}");
+                        provider.BindToLifecycle(activity, CameraSelector.DefaultFrontCamera, capture);
+                    }
+                }
+                else
+                {
+                    provider.BindToLifecycle(activity, CameraSelector.DefaultFrontCamera, capture);
+                }
                 stopToken.ThrowIfCancellationRequested();
 
                 var output = new FileOutputOptions.Builder(new Java.IO.File(path)).Build();
                 var executor = ContextCompat.GetMainExecutor(activity)
                     ?? throw new InvalidOperationException("De Android-uitvoeringsqueue is niet beschikbaar.");
-                var listener = new RecordingListener(started, finalized, audioFailure, mode);
+                var listener = new RecordingListener(() =>
+                {
+                    started();
+                    if (preview is null || previewTarget is null || stopToken.IsCancellationRequested
+                        || !previewTarget.IsArmed(sessionId))
+                    {
+                        return;
+                    }
+                    try
+                    {
+                        var nativeView = previewTarget.Handler?.PlatformView as PreviewView
+                            ?? throw new InvalidOperationException("Het cameravoorbeeld is nog niet beschikbaar.");
+                        preview.SurfaceProvider = nativeView.SurfaceProvider
+                            ?? throw new InvalidOperationException("Het cameravoorbeeld heeft geen oppervlak.");
+                        if (stopToken.IsCancellationRequested || !previewTarget.IsArmed(sessionId))
+                        {
+                            preview.SurfaceProvider = null;
+                            return;
+                        }
+                        previewTarget.RecordingStarted(sessionId);
+                    }
+                    catch (Exception ex) when (ex is Java.Lang.Exception or InvalidOperationException)
+                    {
+                        previewTarget.RecordingStopped(sessionId, $"Cameravoorbeeld mislukt: {ex.Message}");
+                        previewFailure.TrySetResult(ex);
+                    }
+                }, finalized, audioFailure, mode);
                 var pending = recorder.PrepareRecording(activity, output);
                 if (mode == ReactionRecordingMode.VideoWithAudio)
                 {
@@ -145,9 +230,24 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
 
             var stopRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var registration = stopToken.Register(() => stopRequested.TrySetResult());
-            await Task.WhenAny(finalized.Task, stopRequested.Task, activityStopped.Task, audioFailure.Task);
+            await Task.WhenAny(finalized.Task, stopRequested.Task, activityStopped.Task, audioFailure.Task, previewFailure.Task);
 
             Exception? stopError = null;
+            if (preview is not null)
+            {
+                try
+                {
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        preview.SurfaceProvider = null;
+                        previewTarget?.RecordingStopped(sessionId);
+                    });
+                }
+                catch (Exception ex)
+                {
+                    stopError ??= ex;
+                }
+            }
             if (!finalized.Task.IsCompleted)
             {
                 try
@@ -156,7 +256,7 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
                 }
                 catch (Exception ex)
                 {
-                    stopError = ex;
+                    stopError ??= ex;
                 }
             }
 
@@ -165,6 +265,10 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
             if (audioFailure.Task.IsCompletedSuccessfully)
             {
                 error ??= await audioFailure.Task;
+            }
+            if (previewFailure.Task.IsCompletedSuccessfully)
+            {
+                error ??= await previewFailure.Task;
             }
             if (error is null && activityStopped.Task.IsCompleted && !stopToken.IsCancellationRequested)
             {
@@ -204,18 +308,35 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
                             errors.Add(ex.Message);
                         }
                     }
+                    if (previewTarget is not null && surfaceLost is not null)
+                    {
+                        previewTarget.SurfaceLost -= surfaceLost;
+                    }
+                    if (previewTarget is not null && surfaceRevoked is not null)
+                    {
+                        previewTarget.SurfaceRevoked -= surfaceRevoked;
+                    }
                     if (provider is not null && capture is not null)
                     {
                         try
                         {
-                            provider.Unbind(capture);
+                            if (preview is not null)
+                            {
+                                preview.SurfaceProvider = null;
+                                provider.Unbind(preview, capture);
+                            }
+                            else
+                            {
+                                provider.Unbind(capture);
+                            }
+                            previewTarget?.RecordingStopped(sessionId);
                         }
                         catch (Exception ex)
                         {
                             errors.Add(ex.Message);
                         }
                     }
-                    foreach (var resource in new IDisposable?[] { recording, capture, recorder })
+                    foreach (var resource in new IDisposable?[] { recording, preview, capture, recorder })
                     {
                         try
                         {
@@ -245,6 +366,7 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
             capture = null;
             recorder = null;
             provider = null;
+            preview = null;
         }
 
         return new(result, released);

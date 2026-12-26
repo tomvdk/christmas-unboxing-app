@@ -1,9 +1,29 @@
 using ChristmasBox.Services;
+using ChristmasBox.Controls;
 
 namespace ChristmasBox.Tests;
 
 public sealed class ReactionRecordingSessionsTests
 {
+    [Fact]
+    public async Task PreviewOptionsStayWithTheOwnedSession()
+    {
+        var camera = new FakeCamera();
+        var sessions = new ReactionRecordingSessions(camera.RunAsync);
+        var preview = new CameraRecordingPreview();
+        var options = new ReactionRecordingOptions(Preview: preview, PreviewConsent: true);
+        var session = Guid.NewGuid();
+        var start = sessions.StartAsync(session, "first.mp4", options: options);
+        Assert.Same(options, camera.Options);
+        Assert.Equal(ReactionRecordingStatus.Busy,
+            (await sessions.StartAsync(Guid.NewGuid(), "second.mp4")).Status);
+        camera.Started();
+        await start;
+        var stop = sessions.StopAsync(session);
+        camera.Complete(ReactionRecordingStatus.Completed);
+        Assert.Equal(ReactionRecordingStatus.Completed, (await stop).Status);
+    }
+
     [Fact]
     public async Task SequentialSessionsPassTheirOwnRecordingModeToNativeCamera()
     {
@@ -13,7 +33,8 @@ public sealed class ReactionRecordingSessionsTests
         var sessions = new ReactionRecordingSessions((id, path, mode, started, stop) =>
             (++calls == 1 ? firstCamera : secondCamera).RunAsync(id, path, mode, started, stop));
         var audioId = Guid.NewGuid();
-        var audioStart = sessions.StartAsync(audioId, "audio.mp4", mode: ReactionRecordingMode.VideoWithAudio);
+        var audioStart = sessions.StartAsync(audioId, "audio.mp4",
+            options: new(ReactionRecordingMode.VideoWithAudio, MicrophoneConsent: true));
         Assert.Equal(ReactionRecordingMode.VideoWithAudio, firstCamera.Mode);
         firstCamera.Started();
         await audioStart;
@@ -301,12 +322,14 @@ public sealed class ReactionRecordingSessionsTests
         public bool StopRequested => _stopCount != 0;
         public int StopCount => _stopCount;
         public ReactionRecordingMode Mode { get; private set; }
+        public ReactionRecordingOptions? Options { get; private set; }
 
-        public Task<ReactionRecordingRunResult> RunAsync(Guid id, string path, ReactionRecordingMode mode, Action started, CancellationToken stop)
+        public Task<ReactionRecordingRunResult> RunAsync(Guid id, string path, ReactionRecordingOptions options, Action started, CancellationToken stop)
         {
             _id = id;
             _path = path;
-            Mode = mode;
+            Mode = options.Mode;
+            Options = options;
             _started = started;
             stop.Register(() => Interlocked.Increment(ref _stopCount));
             return _finished.Task;

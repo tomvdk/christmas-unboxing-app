@@ -10,17 +10,21 @@ voor een BLE-doos, met de bestaande Bluetooth- en afspeellogica.
 
 ## Huidige functionaliteit
 
-- **Camera PoC:** de knop is verborgen op het normale beginscherm; de testpagina
-  en route blijven behouden voor toekomstige ontwikkelaarstests. Selecteer
+- **Camera PoC:** de knop op **Mijn verhalen** is alleen zichtbaar in Debug;
+  in Release is deze verborgen. Selecteer
   een catalogusvideo of kies via **Kies MP4** direct een lokaal bestand.
   Een lokale selectie wordt alleen tijdelijk in de app-cache geplaatst, niet
   toegevoegd aan de videocatalogus; een verhaal is niet nodig. Kies na
-  toestemming **Test opname + video** om de
-  video fullscreen met geluid af te spelen tijdens een camera-opname zonder
-  geluid. De opname loopt na het video-einde door tot **Stop opname** of
-  **Sluiten**. **Bekijk opname** speelt de nieuwste lokale testopname af en
+  toestemming **Test opname + video** om de video fullscreen met geluid af te
+  spelen tijdens een camera-opname. Het optionele **Cameravoorbeeld** staat
+  standaard uit; **Met geluid** vereist ook microfoonpermissie en toestemming
+  voor geluid. Het voorbeeld krijgt pas na de bevestigde opnamestart een
+  cameraoppervlak. **Stop opname** verbergt het voorbeeld en stopt de opname,
+  maar laat de video doorspelen. De opname loopt na het video-einde door tot
+  **Stop opname** of **Sluiten**. **Bekijk opname** speelt de nieuwste lokale testopname af en
   toont duur en bestandsgrootte, of meldt een ongeldige opname. Hardwaretests
-  blijven nodig om de gelijktijdige werking te bevestigen.
+  blijven nodig om de gelijktijdige werking en preview-levenscyclus op beide
+  doelapparaten te bevestigen.
   Camera-opnames hebben een exclusieve sessie en worden met een unieke naam
   in de privé-appmap opgeslagen; finalisatie moet voltooid zijn voordat een
   volgende opname kan beginnen.
@@ -53,6 +57,26 @@ voor een BLE-doos, met de bestaande Bluetooth- en afspeellogica.
 
   Unfold uploadt deze video's niet. Galerij-apps kunnen ze wel volgens de
   instellingen van het apparaat onafhankelijk naar de cloud back-uppen.
+
+  Een productie-cameravoorbeeld is uitsluitend voor gecontroleerde hardwaretests
+  beschikbaar en staat bij een normale start uit, in zowel Debug als Release.
+  Sluit de app eerst volledig en start een installatie vanaf een ontwikkelcomputer met:
+
+  ```powershell
+  adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.companyname.christmasbox --ez unfold_preview_test true
+  ```
+
+  Bereid daarna een verhaal voor en doorloop de bestaande opnamekeuze,
+  toestemmingsverklaring en permissiecontroles. Licht de ontvanger vooraf ook
+  in dat het camerabeeld zichtbaar zal zijn. De preview verschijnt pas na
+  bevestigde opnamestart, met een rode opnamecirkel linksboven en een vierkante
+  stopknop rechtsonder in het beeld. De preview en bediening verdwijnen bij
+  stoppen of annuleren; zonder preview blijft de bestaande opname-indicator
+  beschikbaar. Sluit de app volledig en start deze normaal om de testgate weer
+  uit te zetten. De bestaande opname blijft ook zonder preview beschikbaar.
+  Een previewfout kan de opname laten stoppen zonder de video te onderbreken.
+  De preview is nog niet gevalideerd op de Galaxy Tab A7 en mag niet standaard
+  worden ingeschakeld voordat die hardwarevalidatie geslaagd is.
 
   Test op beide doelapparaten ook snelle OPEN/CLOSE, geweigerde toestemming,
   verbroken Bluetooth, afsluiten, achtergrond en een nog lopende finalisatie.

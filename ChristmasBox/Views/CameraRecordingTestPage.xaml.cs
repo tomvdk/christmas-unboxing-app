@@ -9,6 +9,7 @@ public partial class CameraRecordingTestPage : ContentPage
 {
     private readonly IReactionRecordingTestService _recordingService;
     private readonly IVideoCatalogService _videoCatalog;
+    private readonly MediaElement TestPlayer;
     private string? _activeRecordingPath;
     private Guid? _activeSessionId;
     private string? _storyVideoPath;
@@ -38,6 +39,23 @@ public partial class CameraRecordingTestPage : ContentPage
         InitializeComponent();
         _recordingService = recordingService;
         _videoCatalog = videoCatalog;
+        TestPlayer = new MediaElement
+        {
+            AndroidViewType = AndroidViewType.TextureView,
+            HorizontalOptions = LayoutOptions.Fill,
+            VerticalOptions = LayoutOptions.Fill,
+            Aspect = Aspect.AspectFit,
+            ShouldShowPlaybackControls = false,
+            ShouldAutoPlay = false,
+            ShouldLoopPlayback = false,
+            ShouldMute = false,
+            Volume = 1
+        };
+        TestPlayer.MediaOpened += OnTestPlayerMediaOpened;
+        TestPlayer.MediaFailed += OnTestPlayerMediaFailed;
+        TestPlayerHost.Content = TestPlayer;
+        CameraPreview.StateChanged += OnPreviewStateChanged;
+        SizeChanged += OnPageSizeChanged;
     }
 
     protected override async void OnAppearing()
@@ -56,9 +74,9 @@ public partial class CameraRecordingTestPage : ContentPage
         _reviewPlaybackPending = false;
         UnsubscribeFromWindowStopped();
         _recordingService.RecordingFailed -= OnRecordingFailed;
-        await StopRecordingSafelyAsync();
         TestPlayer.Stop();
         TestPlayer.Source = null;
+        await StopRecordingSafelyAsync();
         base.OnDisappearing();
     }
 
@@ -171,6 +189,7 @@ public partial class CameraRecordingTestPage : ContentPage
 
         _startCancellation = new CancellationTokenSource();
         _isStarting = true;
+        FullscreenStatus.Text = string.Empty;
         UpdateControls();
         var task = StartRecordingAsync(playVideo, _startCancellation.Token);
         _startTask = task;
@@ -200,6 +219,16 @@ public partial class CameraRecordingTestPage : ContentPage
                 StatusLabel.Text = "CAMERA-permissie geweigerd. Opname niet gestart.";
                 return;
             }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (AudioCheck.IsChecked)
+            {
+                var microphone = await Permissions.RequestAsync<Permissions.Microphone>();
+                if (microphone != PermissionStatus.Granted)
+                {
+                    StatusLabel.Text = "Microfoonpermissie geweigerd. Kies expliciet zonder geluid om verder te gaan.";
+                    return;
+                }
+            }
 #endif
             cancellationToken.ThrowIfCancellationRequested();
             if (playVideo)
@@ -225,11 +254,44 @@ public partial class CameraRecordingTestPage : ContentPage
 
             var sessionId = Guid.NewGuid();
             _activeSessionId = sessionId;
+            if (PreviewCheck.IsChecked)
+            {
+                CameraPreview.Arm(sessionId);
+            }
             var outputPath = ReactionRecordingTestNaming.CreateRecordingPath(
                 FileSystem.AppDataDirectory, DateTimeOffset.UtcNow);
-            var outcome = await _recordingService.StartRecordingAsync(sessionId, outputPath, cancellationToken);
+            var options = new ReactionRecordingOptions(
+                AudioCheck.IsChecked ? ReactionRecordingMode.VideoWithAudio : ReactionRecordingMode.VideoOnly,
+                MicrophoneConsent: AudioCheck.IsChecked && _consentConfirmed,
+                Preview: PreviewCheck.IsChecked ? CameraPreview : null,
+                PreviewConsent: PreviewCheck.IsChecked && _consentConfirmed);
+            using var startup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            if (PreviewCheck.IsChecked)
+            {
+                startup.CancelAfter(TimeSpan.FromSeconds(15));
+            }
+            var outcome = await _recordingService.StartRecordingAsync(sessionId, outputPath, startup.Token, options);
+            if (PreviewCheck.IsChecked && startup.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                CameraPreview.RecordingStopped(sessionId);
+                StatusLabel.Text = "Cameravoorbeeld starten duurde te lang; de opname wordt gestopt.";
+                FullscreenStatus.Text = StatusLabel.Text;
+                if (playVideo && _storyVideoPath is not null)
+                {
+                    StartCombinedPlayback();
+                }
+                var stopped = await _recordingService.StopRecordingAsync(sessionId);
+                if (stopped.Status == ReactionRecordingStatus.Failed)
+                {
+                    StatusLabel.Text = $"Opname stoppen mislukt: {stopped.Error}";
+                    FullscreenStatus.Text = StatusLabel.Text;
+                }
+                _activeSessionId = null;
+                return;
+            }
             if (outcome.Status != ReactionRecordingStatus.Started)
             {
+                CameraPreview.RecordingStopped(sessionId);
                 if (outcome.Status != ReactionRecordingStatus.Cancelled)
                 {
                     _activeSessionId = null;
@@ -237,13 +299,18 @@ public partial class CameraRecordingTestPage : ContentPage
                 StatusLabel.Text = outcome.Status == ReactionRecordingStatus.Cancelled
                     ? "Opname starten geannuleerd."
                     : $"Opname niet gestart: {outcome.Error ?? outcome.Status.ToString()}";
+                if (outcome.Status != ReactionRecordingStatus.Cancelled && playVideo && _storyVideoPath is not null)
+                {
+                    FullscreenStatus.Text = StatusLabel.Text;
+                    StartCombinedPlayback();
+                }
                 return;
             }
             _activeRecordingPath = outcome.Path;
             _isRecording = true;
             UpdateControls();
             cancellationToken.ThrowIfCancellationRequested();
-            StatusLabel.Text = "Opname gestart, zonder audio.";
+            StatusLabel.Text = AudioCheck.IsChecked ? "Opname gestart, met audio." : "Opname gestart, zonder audio.";
 
             if (_isRecordingPlayback)
             {
@@ -256,14 +323,7 @@ public partial class CameraRecordingTestPage : ContentPage
 
             if (playVideo && _storyVideoPath is not null)
             {
-                TestPlayer.Stop();
-                TestPlayer.Source = null;
-                _isRecordingPlayback = false;
-                _reviewPlaybackPending = false;
-                _combinedPlaybackPending = true;
-                TestPlayer.ShouldShowPlaybackControls = false;
-                SetFullscreenTest(true);
-                TestPlayer.Source = MediaSource.FromFile(_storyVideoPath);
+                StartCombinedPlayback();
             }
             else if (TestPlayer.Source is not null)
             {
@@ -304,7 +364,13 @@ public partial class CameraRecordingTestPage : ContentPage
         await StopRecordingSafelyAsync();
     }
 
-    private async void OnExitFullscreenClicked(object? sender, EventArgs e) => await StopRecordingSafelyAsync();
+    private async void OnExitFullscreenClicked(object? sender, EventArgs e)
+    {
+        _combinedPlaybackPending = false;
+        TestPlayer.Stop();
+        SetFullscreenTest(false);
+        await StopRecordingSafelyAsync();
+    }
 
     protected override bool OnBackButtonPressed()
     {
@@ -320,8 +386,9 @@ public partial class CameraRecordingTestPage : ContentPage
     {
         _reviewRevision++;
         _reviewPlaybackPending = false;
-        await StopRecordingSafelyAsync();
+        _combinedPlaybackPending = false;
         TestPlayer.Stop();
+        await StopRecordingSafelyAsync();
     }
 
     private async void OnViewRecordingClicked(object? sender, EventArgs e)
@@ -378,7 +445,7 @@ public partial class CameraRecordingTestPage : ContentPage
 
     private void OnTestPlayerMediaOpened(object? sender, EventArgs e)
     {
-        if (_isFullscreenTest && _isRecording && _combinedPlaybackPending)
+        if (_isFullscreenTest && _combinedPlaybackPending)
         {
             _combinedPlaybackPending = false;
             TestPlayer.Play();
@@ -414,7 +481,21 @@ public partial class CameraRecordingTestPage : ContentPage
             }
             await StopRecordingSafelyAsync();
             StatusLabel.Text = $"Opname mislukt: {outcome.Error}";
+            FullscreenStatus.Text = StatusLabel.Text;
         });
+    }
+
+    private void StartCombinedPlayback()
+    {
+        var path = _storyVideoPath ?? throw new InvalidOperationException("Er is geen testvideo geselecteerd.");
+        TestPlayer.Stop();
+        TestPlayer.Source = null;
+        _isRecordingPlayback = false;
+        _reviewPlaybackPending = false;
+        _combinedPlaybackPending = true;
+        TestPlayer.ShouldShowPlaybackControls = false;
+        SetFullscreenTest(true);
+        TestPlayer.Source = MediaSource.FromFile(path);
     }
 
     private static (TimeSpan Duration, long Size) InspectRecording(string path)
@@ -532,9 +613,10 @@ public partial class CameraRecordingTestPage : ContentPage
     private async Task StopRecordingCoreAsync()
     {
         _startCancellation?.Cancel();
-        _combinedPlaybackPending = false;
-        TestPlayer.Stop();
-        SetFullscreenTest(false);
+        if (_activeSessionId is { } previewSessionId)
+        {
+            CameraPreview.RecordingStopped(previewSessionId);
+        }
         if (_startTask is not null)
         {
             await _startTask;
@@ -548,22 +630,26 @@ public partial class CameraRecordingTestPage : ContentPage
                 {
                     _activeRecordingPath = outcome.Path;
                     StatusLabel.Text = $"Opname opgeslagen: {outcome.Path}";
+                    FullscreenStatus.Text = "Opname opgeslagen. De video speelt verder.";
                 }
                 else if (outcome.Status != ReactionRecordingStatus.Cancelled)
                 {
                     StatusLabel.Text = $"Opname kon niet veilig worden gestopt: {outcome.Error ?? outcome.Status.ToString()}";
+                    FullscreenStatus.Text = StatusLabel.Text;
                 }
             }
         }
         catch (Exception ex)
         {
             StatusLabel.Text = $"Opname kon niet veilig worden gestopt: {ex.Message}";
+            FullscreenStatus.Text = StatusLabel.Text;
         }
         finally
         {
             _isRecording = false;
             _activeSessionId = null;
             _activeRecordingPath = null;
+            ConsentCheck.IsChecked = false;
             UpdateControls();
         }
     }
@@ -577,6 +663,7 @@ public partial class CameraRecordingTestPage : ContentPage
         _isFullscreenTest = enabled;
         PageControls.IsVisible = !enabled;
         FullscreenControls.IsVisible = enabled;
+        UpdatePreviewLayout();
 #if ANDROID
         if (Platform.CurrentActivity is MainActivity activity)
         {
@@ -594,8 +681,34 @@ public partial class CameraRecordingTestPage : ContentPage
         CombinedTestButton.IsEnabled = _consentConfirmed && idle
             && (_localVideoPath is not null || VideoPicker.SelectedItem is VideoOption);
         VideoPicker.IsEnabled = idle;
+        ConsentCheck.IsEnabled = idle;
+        PreviewCheck.IsEnabled = idle;
+        AudioCheck.IsEnabled = idle;
         PickLocalVideoButton.IsEnabled = idle;
-        StopButton.IsEnabled = _isRecording && _stopTask is null;
+        StopButton.IsEnabled = (_isStarting || _isRecording) && _stopTask is null;
         ViewRecordingButton.IsEnabled = idle;
+        FullscreenRecordingControls.IsVisible = _isRecording;
+    }
+
+    private void OnPageSizeChanged(object? sender, EventArgs e) => UpdatePreviewLayout();
+
+    private void OnPreviewStateChanged(object? sender, EventArgs e)
+    {
+        UpdatePreviewLayout();
+        if (CameraPreview.Error is { } error)
+        {
+            StatusLabel.Text = error;
+            FullscreenStatus.Text = error;
+        }
+    }
+
+    private void UpdatePreviewLayout()
+    {
+        var width = Math.Max(1, Width * 0.2);
+        PreviewFrame.WidthRequest = width;
+        PreviewFrame.HeightRequest = width * 0.75;
+        var visible = _isFullscreenTest && CameraPreview.IsRecordingActive;
+        PreviewFrame.Opacity = visible ? 1 : 0;
+        FullscreenRecordingControls.TranslationY = visible ? width * 0.75 + 8 : 0;
     }
 }

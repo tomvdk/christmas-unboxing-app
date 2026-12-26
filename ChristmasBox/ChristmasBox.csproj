@@ -66,6 +66,7 @@
 		<PackageReference Include="Xamarin.AndroidX.Camera.Core" Version="1.4.2.3" />
 		<PackageReference Include="Xamarin.AndroidX.Camera.Lifecycle" Version="1.4.2.3" />
 		<PackageReference Include="Xamarin.AndroidX.Camera.Video" Version="1.4.2.3" />
+		<PackageReference Include="Xamarin.AndroidX.Camera.View" Version="1.4.2.3" />
 	</ItemGroup>
 
 </Project>

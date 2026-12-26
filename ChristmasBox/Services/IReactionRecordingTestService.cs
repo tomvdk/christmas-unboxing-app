@@ -6,11 +6,21 @@ public enum ReactionRecordingMode
     VideoWithAudio
 }
 
+public interface IReactionRecordingPreview
+{
+    void Arm(Guid sessionId);
+    void RecordingStopped(Guid sessionId, string? error = null);
+}
+
 public sealed record ReactionRecordingOptions(
     ReactionRecordingMode Mode = ReactionRecordingMode.VideoOnly,
-    bool MicrophoneConsent = false)
+    bool MicrophoneConsent = false,
+    IReactionRecordingPreview? Preview = null,
+    bool PreviewConsent = false)
 {
-    public string? ValidationError => Mode switch
+    public string? ValidationError => Preview is not null && !PreviewConsent
+        ? "Toestemming voor het cameravoorbeeld is vereist."
+        : Mode switch
     {
         ReactionRecordingMode.VideoOnly => null,
         ReactionRecordingMode.VideoWithAudio when MicrophoneConsent => null,

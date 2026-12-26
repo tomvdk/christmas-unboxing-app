@@ -25,6 +25,7 @@ public partial class MainPage : ContentPage
     private readonly SemaphoreSlim _confirmationLock = new(1, 1);
     private MediaElement? _videoPlayer;
     private MediaElement? _previewPlayer;
+    private CameraRecordingPreview? _reactionPreview = null;
     private string? _preparedVideoFileName;
     private string? _preparedVideoPath;
     private VideoOption? _lastOrientationVideo;
@@ -154,6 +155,7 @@ public partial class MainPage : ContentPage
             return;
         }
 
+        UpdateReactionPreviewLayout(width, height);
         var isCompact = width > height;
         if (_isCompactWizard == isCompact)
         {
@@ -351,6 +353,10 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
+        if (_reactionPreview is not null && _showingDeviceSelection)
+        {
+            _viewModel.ReactionRecording?.EndPreparation();
+        }
         if (!_showingDeviceSelection)
         {
             CancelReadyRequest();
@@ -872,6 +878,10 @@ public partial class MainPage : ContentPage
 
     private void OnReactionRecordingPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ReactionRecordingCoordinator.Indicator) && _reactionPreview is not null)
+        {
+            UpdateReactionPreviewLayout(Width, Height);
+        }
         if (e.PropertyName == nameof(ReactionRecordingCoordinator.IsIndicatorVisible))
         {
             try
@@ -1240,9 +1250,11 @@ public partial class MainPage : ContentPage
 #endif
             var recording = _viewModel.ReactionRecording
                 ?? throw new InvalidOperationException("De opnamecoördinator is niet beschikbaar.");
+            var preview = GetReactionPreviewForTest();
             recording.ApprovePreflight(DeveloperRecordingConsent.IsChecked, IsRecordingIndicatorVisibleAsync,
                 new(withAudio ? ReactionRecordingMode.VideoWithAudio : ReactionRecordingMode.VideoOnly,
-                    withAudio && DeveloperRecordingConsent.IsChecked));
+                    withAudio && DeveloperRecordingConsent.IsChecked,
+                    preview, preview is not null && DeveloperRecordingConsent.IsChecked));
             _logger.LogInformation("Preparer's consent declaration and camera preflight accepted.");
             DeveloperPreflightStatus.Text = "Verklaring bevestigd en camera gecontroleerd; opname staat aan voor deze voorbereiding.";
         }
@@ -1262,6 +1274,57 @@ public partial class MainPage : ContentPage
 
     private void OnStopReactionRecordingClicked(object? sender, EventArgs e) =>
         _viewModel.ReactionRecording?.StopByUser();
+
+    private CameraRecordingPreview? GetReactionPreviewForTest()
+    {
+#if ANDROID
+        if (Platform.CurrentActivity?.Intent?.GetBooleanExtra("unfold_preview_test", false) != true)
+        {
+            return null;
+        }
+        if (_reactionPreview is not null)
+        {
+            return _reactionPreview;
+        }
+        try
+        {
+            var preview = new CameraRecordingPreview();
+            preview.StateChanged += OnReactionPreviewStateChanged;
+            ReactionPreviewFrame.Content = preview;
+            _reactionPreview = preview;
+            UpdateReactionPreviewLayout(Width, Height);
+            return preview;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Reaction preview could not be created; recording will continue without preview.");
+            return null;
+        }
+#else
+        return null;
+#endif
+    }
+
+    private void OnReactionPreviewStateChanged(object? sender, EventArgs e)
+    {
+        UpdateReactionPreviewLayout(Width, Height);
+        if (_reactionPreview?.Error is { } error)
+        {
+            _logger.LogWarning("Reaction preview unavailable: {Error}", error);
+        }
+    }
+
+    private void UpdateReactionPreviewLayout(double width, double height)
+    {
+        var previewWidth = Math.Max(1, Math.Min(width * 0.2, Math.Max(1, height - 120) / 0.75));
+        ReactionPreviewFrame.WidthRequest = previewWidth;
+        ReactionPreviewFrame.HeightRequest = previewWidth * 0.75;
+        ReactionPreviewControls.WidthRequest = previewWidth;
+        ReactionPreviewControls.HeightRequest = previewWidth * 0.75;
+        var visible = _isActive && _reactionPreview?.IsRecordingActive == true;
+        ReactionPreviewFrame.Opacity = visible ? 1 : 0;
+        ReactionPreviewControls.IsVisible = visible;
+    }
 
     private Task<bool> IsRecordingIndicatorVisibleAsync() => MainThread.InvokeOnMainThreadAsync(() =>
     {

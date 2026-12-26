@@ -584,10 +584,37 @@
                 <Label Text="Je verhaal voorbereiden…" TextColor="White" HorizontalTextAlignment="Center" />
             </VerticalStackLayout>
         </Grid>
+        <Border x:Name="ReactionPreviewFrame" Opacity="0" Margin="16,40,16,16"
+                HorizontalOptions="Start" VerticalOptions="Start"
+                WidthRequest="100" HeightRequest="75"
+                Stroke="#80FFFFFF" StrokeThickness="1" StrokeShape="RoundRectangle 10"
+                InputTransparent="True" />
+        <Grid x:Name="ReactionPreviewControls" IsVisible="False" Margin="16,40,16,16"
+              HorizontalOptions="Start" VerticalOptions="Start"
+              WidthRequest="100" HeightRequest="75">
+            <Ellipse WidthRequest="10" HeightRequest="10" Margin="6"
+                     HorizontalOptions="Start" VerticalOptions="Start"
+                     Fill="Red" InputTransparent="True"
+                     SemanticProperties.Description="Opname actief" />
+            <Button Text="&#x25A0;" Clicked="OnStopReactionRecordingClicked"
+                    WidthRequest="44" HeightRequest="44"
+                    MinimumWidthRequest="44" MinimumHeightRequest="44"
+                    HorizontalOptions="End" VerticalOptions="End"
+                    Padding="0" FontSize="14" TextColor="White"
+                    BackgroundColor="Transparent" BorderWidth="0"
+                    SemanticProperties.Description="Opname stoppen" />
+        </Grid>
         <Border x:Name="RecordingIndicator" Margin="16,40,16,16" Padding="10,5"
                 HorizontalOptions="Start" VerticalOptions="Start"
                 BackgroundColor="#D9000000" StrokeShape="RoundRectangle 10"
                 IsVisible="{Binding Experience.ReactionRecording.IsIndicatorVisible}">
+            <Border.Triggers>
+                <DataTrigger TargetType="Border"
+                             Binding="{Binding Source={x:Reference ReactionPreviewControls}, Path=IsVisible, x:DataType=Grid}"
+                             Value="True">
+                    <Setter Property="IsVisible" Value="False" />
+                </DataTrigger>
+            </Border.Triggers>
             <HorizontalStackLayout Spacing="0">
                 <Label Text="{Binding Experience.ReactionRecording.IndicatorText}"
                        TextColor="#FF5555" FontSize="15" FontAttributes="Bold" VerticalOptions="Center" />

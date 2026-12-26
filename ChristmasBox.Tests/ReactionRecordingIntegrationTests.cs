@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ChristmasBox.Controls;
 using ChristmasBox.Models;
 using ChristmasBox.Services;
 using ChristmasBox.ViewModels;
@@ -639,6 +640,171 @@ public sealed class ReactionRecordingIntegrationTests
         fixture.Close();
         await second.StopCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
         second.StopResult.SetResult(new(second.Id, ReactionRecordingStatus.Completed, second.Path));
+    }
+
+    [Fact]
+    public async Task PreviewFollowsTheOwnedOpeningAndIsRevokedImmediatelyOnClose()
+    {
+        var fixture = new Fixture();
+        var preview = new CameraRecordingPreview();
+        var first = fixture.Enqueue();
+        fixture.Coordinator.ApprovePreflight(true, () => Task.FromResult(true),
+            new(Preview: preview, PreviewConsent: true));
+
+        fixture.Open();
+        fixture.Open();
+        await first.StartCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(preview.IsArmed(first.Id));
+        Assert.False(preview.IsRecordingActive);
+        Assert.Same(preview, first.Options!.Preview);
+
+        first.StartResult.SetResult(new(first.Id, ReactionRecordingStatus.Started, first.Path));
+        preview.RecordingStarted(first.Id);
+        await WaitForAsync(() => fixture.Coordinator.Indicator == ReactionIndicatorState.Recording);
+        Assert.True(preview.IsRecordingActive);
+        fixture.Close();
+        Assert.False(preview.IsRecordingActive);
+        Assert.False(preview.IsArmed(first.Id));
+        preview.RecordingStarted(first.Id);
+        Assert.False(preview.IsRecordingActive);
+        await first.StopCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        fixture.Open();
+        Assert.Equal(BoxState.Starting, fixture.Model.CurrentState);
+        first.StopResult.SetResult(new(first.Id, ReactionRecordingStatus.Completed, first.Path));
+        await WaitForAsync(() => !fixture.Coordinator.HasOutstandingSession);
+        fixture.Close();
+        var second = fixture.Enqueue();
+        fixture.Open();
+        await second.StartCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.True(preview.IsArmed(second.Id));
+        preview.RecordingStopped(first.Id);
+        Assert.True(preview.IsArmed(second.Id));
+        fixture.Close();
+        second.StartResult.SetResult(new(second.Id, ReactionRecordingStatus.Cancelled));
+        await second.StopCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        second.StopResult.SetResult(new(second.Id, ReactionRecordingStatus.Cancelled));
+    }
+
+    [Fact]
+    public async Task PreviewContinuesThroughEndingAndManualStopPreventsRestart()
+    {
+        var fixture = new Fixture();
+        var preview = new CameraRecordingPreview();
+        var plan = fixture.Enqueue();
+        fixture.Coordinator.ApprovePreflight(true, () => Task.FromResult(true),
+            new(ReactionRecordingMode.VideoWithAudio, MicrophoneConsent: true,
+                Preview: preview, PreviewConsent: true));
+        fixture.Open();
+        await plan.StartCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        plan.StartResult.SetResult(new(plan.Id, ReactionRecordingStatus.Started, plan.Path));
+        preview.RecordingStarted(plan.Id);
+        await WaitForAsync(() => fixture.Coordinator.Indicator == ReactionIndicatorState.Recording);
+
+        fixture.Model.CurrentState = BoxState.Playing;
+        Assert.True(fixture.Model.TryBeginEndingTransition(out var revision));
+        Assert.True(fixture.Model.CompleteEndingTransition(revision));
+        Assert.True(preview.IsRecordingActive);
+        fixture.Coordinator.StopByUser();
+        Assert.False(preview.IsRecordingActive);
+        Assert.Equal(BoxState.ShowingEnding, fixture.Model.CurrentState);
+        await plan.StopCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        plan.StopResult.SetResult(new(plan.Id, ReactionRecordingStatus.Completed, plan.Path));
+        await WaitForAsync(() => !fixture.Coordinator.HasOutstandingSession);
+        fixture.Close();
+        fixture.Open();
+        fixture.Recorder.Verify(x => x.StartRecordingAsync(It.IsAny<Guid>(), It.IsAny<string>(),
+            It.IsAny<CancellationToken>(), It.IsAny<ReactionRecordingOptions>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task PreviewSetupFailureFallsBackToRecordingWithoutPreview()
+    {
+        var fixture = new Fixture();
+        var plan = fixture.Enqueue();
+        var preview = new Mock<IReactionRecordingPreview>();
+        preview.Setup(x => x.Arm(It.IsAny<Guid>())).Throws<InvalidOperationException>();
+        fixture.Coordinator.ApprovePreflight(true, () => Task.FromResult(true),
+            new(Preview: preview.Object, PreviewConsent: true));
+
+        fixture.Open();
+        await plan.StartCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Null(plan.Options!.Preview);
+        Assert.False(plan.Options.PreviewConsent);
+        Assert.True(fixture.Logged("Reaction preview could not be prepared"));
+        plan.StartResult.SetResult(new(plan.Id, ReactionRecordingStatus.Started, plan.Path));
+        await WaitForAsync(() => fixture.Coordinator.Indicator == ReactionIndicatorState.Recording);
+        fixture.Close();
+        await plan.StopCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        plan.StopResult.SetResult(new(plan.Id, ReactionRecordingStatus.Completed, plan.Path));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreviewIsRevokedWhenRecordingFailsOrPreparationIsCancelled(bool recordingFailure)
+    {
+        var fixture = new Fixture();
+        var plan = fixture.Enqueue();
+        var preview = new CameraRecordingPreview();
+        fixture.Coordinator.ApprovePreflight(true, () => Task.FromResult(true),
+            new(Preview: preview, PreviewConsent: true));
+        fixture.Open();
+        await plan.StartCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        plan.StartResult.SetResult(new(plan.Id, ReactionRecordingStatus.Started, plan.Path));
+        preview.RecordingStarted(plan.Id);
+        await WaitForAsync(() => fixture.Coordinator.Indicator == ReactionIndicatorState.Recording);
+
+        if (recordingFailure)
+        {
+            fixture.Recorder.Raise(x => x.RecordingFailed += null, fixture.Recorder.Object,
+                new ReactionRecordingOutcome(plan.Id, ReactionRecordingStatus.Failed, Error: "surface lost"));
+            await WaitForAsync(() => fixture.Model.CurrentState == BoxState.Playing);
+        }
+        else
+        {
+            fixture.Model.CancelReadyMode();
+        }
+
+        Assert.False(preview.IsRecordingActive);
+        preview.RecordingStarted(plan.Id);
+        Assert.False(preview.IsRecordingActive);
+        await plan.StopCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        plan.StopResult.SetResult(new(plan.Id, ReactionRecordingStatus.Failed, Error: "interrupted"));
+        await WaitForAsync(() => !fixture.Coordinator.HasOutstandingSession);
+        fixture.Close();
+    }
+
+    [Fact]
+    public async Task PreviewIsDisarmedWhenPermissionFailsBeforeCameraStart()
+    {
+        var fixture = new Fixture(permission: false);
+        var preview = new Mock<IReactionRecordingPreview>();
+        Guid armedId = Guid.Empty;
+        preview.Setup(x => x.Arm(It.IsAny<Guid>())).Callback<Guid>(id => armedId = id);
+        fixture.Coordinator.ApprovePreflight(true, () => Task.FromResult(true),
+            new(Preview: preview.Object, PreviewConsent: true));
+        fixture.Open();
+        await WaitForAsync(() => fixture.Coordinator.Indicator == ReactionIndicatorState.Unavailable);
+        Assert.NotEqual(Guid.Empty, armedId);
+        preview.Verify(x => x.RecordingStopped(armedId, null), Times.AtLeastOnce);
+        fixture.Recorder.Verify(x => x.StartRecordingAsync(It.IsAny<Guid>(), It.IsAny<string>(),
+            It.IsAny<CancellationToken>(), It.IsAny<ReactionRecordingOptions>()), Times.Never);
+        fixture.Close();
+    }
+
+    [Fact]
+    public void UndeclaredConsentNeverArmsPreview()
+    {
+        var fixture = new Fixture();
+        var preview = new Mock<IReactionRecordingPreview>();
+        Assert.Throws<ArgumentException>(() => fixture.Coordinator.ApprovePreflight(false,
+            () => Task.FromResult(true), new(Preview: preview.Object, PreviewConsent: true)));
+        fixture.Open();
+        preview.Verify(x => x.Arm(It.IsAny<Guid>()), Times.Never);
+        fixture.Recorder.Verify(x => x.StartRecordingAsync(It.IsAny<Guid>(), It.IsAny<string>(),
+            It.IsAny<CancellationToken>(), It.IsAny<ReactionRecordingOptions>()), Times.Never);
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

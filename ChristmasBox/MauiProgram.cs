@@ -22,6 +22,11 @@ public static class MauiProgram
 				fonts.AddFont("Outfit-Light.ttf", "OutfitLight");
 			});
 
+#if ANDROID
+		builder.ConfigureMauiHandlers(handlers =>
+			handlers.AddHandler<Controls.CameraRecordingPreview, Platforms.Android.CameraRecordingPreviewHandler>());
+#endif
+
 		if (OperatingSystem.IsAndroidVersionAtLeast(26))
 		{
 			builder.UseMauiCommunityToolkitMediaElement(isAndroidForegroundServiceEnabled: false);

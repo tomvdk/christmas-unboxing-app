@@ -21,6 +21,12 @@ public partial class ExperiencesPage : ContentPage
         _wizard = wizard;
         _logger = logger;
         _services = services;
+#if DEBUG
+        var cameraPocButton = new Button { Text = "Camera PoC" };
+        cameraPocButton.SetBinding(Button.IsEnabledProperty, nameof(ExperiencesViewModel.IsNotBusy));
+        cameraPocButton.Clicked += OnCameraPocClicked;
+        HeaderActions.Children.Add(cameraPocButton);
+#endif
     }
 
     protected override async void OnAppearing()

@@ -7,20 +7,20 @@ internal sealed class ReactionRecordingSessions
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<Guid, ReactionRecordingOutcome> _completed = new();
-    private readonly Func<Guid, string, ReactionRecordingMode, Action, CancellationToken, Task<ReactionRecordingRunResult>> _run;
+    private readonly Func<Guid, string, ReactionRecordingOptions, Action, CancellationToken, Task<ReactionRecordingRunResult>> _run;
     private Session? _active;
 
     public event EventHandler<ReactionRecordingOutcome>? RecordingFailed;
 
     public ReactionRecordingSessions(
-        Func<Guid, string, ReactionRecordingMode, Action, CancellationToken, Task<ReactionRecordingRunResult>> run)
+        Func<Guid, string, ReactionRecordingOptions, Action, CancellationToken, Task<ReactionRecordingRunResult>> run)
     {
         _run = run;
     }
 
     public async Task<ReactionRecordingOutcome> StartAsync(
         Guid sessionId, string path, CancellationToken cancellationToken = default,
-        ReactionRecordingMode mode = ReactionRecordingMode.VideoOnly)
+        ReactionRecordingOptions? options = null)
     {
         if (sessionId == Guid.Empty || string.IsNullOrWhiteSpace(path))
         {
@@ -45,7 +45,7 @@ internal sealed class ReactionRecordingSessions
                 return new(sessionId, ReactionRecordingStatus.SessionMismatch, Error: "Deze sessie-ID is al gebruikt.");
             }
 
-            session = new Session(sessionId, path, mode);
+            session = new Session(sessionId, path, options ?? new());
             _active = session;
         }
         finally
@@ -106,7 +106,7 @@ internal sealed class ReactionRecordingSessions
         ReactionRecordingRunResult result;
         try
         {
-            result = await _run(session.Id, session.Path, session.Mode, () =>
+            result = await _run(session.Id, session.Path, session.Options, () =>
             {
                 if (!session.Stop.IsCancellationRequested)
                 {
@@ -153,11 +153,11 @@ internal sealed class ReactionRecordingSessions
         }
     }
 
-    private sealed class Session(Guid id, string path, ReactionRecordingMode mode)
+    private sealed class Session(Guid id, string path, ReactionRecordingOptions options)
     {
         public Guid Id { get; } = id;
         public string Path { get; } = path;
-        public ReactionRecordingMode Mode { get; } = mode;
+        public ReactionRecordingOptions Options { get; } = options;
         public CancellationTokenSource Stop { get; } = new();
         public TaskCompletionSource<ReactionRecordingOutcome> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<ReactionRecordingOutcome> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

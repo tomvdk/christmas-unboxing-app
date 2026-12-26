@@ -1,9 +1,123 @@
+using System.Globalization;
+using System.Xml.Linq;
 using ChristmasBox.Services;
+using ChristmasBox.Controls;
 
 namespace ChristmasBox.Tests;
 
 public sealed class ReactionRecordingTestTests
 {
+    [Fact]
+    public void ProductionPreviewOverlayKeepsTheStopTargetAboveThePreview()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml"));
+        var page = XDocument.Load(path);
+        XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2009/xaml";
+        var frame = page.Descendants(maui + "Border")
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "ReactionPreviewFrame");
+        var overlay = page.Descendants(maui + "Grid")
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "ReactionPreviewControls");
+        var fallback = page.Descendants(maui + "Border")
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "RecordingIndicator");
+        var layers = frame.Parent!.Elements().ToList();
+        Assert.True(layers.IndexOf(frame) < layers.IndexOf(overlay));
+        Assert.True(layers.IndexOf(overlay) < layers.IndexOf(fallback));
+        Assert.Equal("False", (string?)overlay.Attribute("IsVisible"));
+        Assert.NotEqual("True", (string?)overlay.Attribute("InputTransparent"));
+
+        var dot = Assert.Single(overlay.Elements(maui + "Ellipse"));
+        Assert.Equal("Red", (string?)dot.Attribute("Fill"));
+        Assert.Equal("Start", (string?)dot.Attribute("HorizontalOptions"));
+        Assert.Equal("Start", (string?)dot.Attribute("VerticalOptions"));
+
+        var stop = Assert.Single(overlay.Elements(maui + "Button"));
+        Assert.Equal("■", (string?)stop.Attribute("Text"));
+        Assert.Equal("End", (string?)stop.Attribute("HorizontalOptions"));
+        Assert.Equal("End", (string?)stop.Attribute("VerticalOptions"));
+        Assert.Equal("OnStopReactionRecordingClicked", (string?)stop.Attribute("Clicked"));
+        foreach (var dimension in new[] { "WidthRequest", "HeightRequest", "MinimumWidthRequest", "MinimumHeightRequest" })
+        {
+            Assert.True(double.Parse(stop.Attribute(dimension)!.Value, CultureInfo.InvariantCulture) >= 44);
+        }
+
+        var trigger = Assert.Single(fallback.Descendants(maui + "DataTrigger"));
+        Assert.Contains("ReactionPreviewControls", trigger.Attribute("Binding")!.Value);
+        Assert.Equal("True", (string?)trigger.Attribute("Value"));
+        Assert.Contains(trigger.Elements(maui + "Setter"), setter =>
+            (string?)setter.Attribute("Property") == "IsVisible" && (string?)setter.Attribute("Value") == "False");
+    }
+
+    [Fact]
+    public void PreviewIsOptionalAndRequiresExplicitConsent()
+    {
+        var defaults = new ReactionRecordingOptions();
+        Assert.Null(defaults.Preview);
+        Assert.Null(defaults.ValidationError);
+
+        var preview = new CameraRecordingPreview();
+        Assert.NotNull(new ReactionRecordingOptions(Preview: preview).ValidationError);
+        Assert.Null(new ReactionRecordingOptions(Preview: preview, PreviewConsent: true).ValidationError);
+        Assert.NotNull(new ReactionRecordingOptions(
+            ReactionRecordingMode.VideoWithAudio, Preview: preview, PreviewConsent: true).ValidationError);
+    }
+
+    [Fact]
+    public void PreviewRejectsLateStartsAndStopsFromOtherSessions()
+    {
+        var preview = new CameraRecordingPreview();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        preview.Arm(first);
+        Assert.False(preview.IsRecordingActive);
+        preview.RecordingStarted(second);
+        Assert.False(preview.IsRecordingActive);
+        preview.RecordingStarted(first);
+        Assert.True(preview.IsRecordingActive);
+        preview.RecordingStopped(first);
+        preview.RecordingStarted(first);
+        Assert.False(preview.IsRecordingActive);
+        preview.Arm(second);
+        preview.RecordingStarted(second);
+        preview.RecordingStopped(first);
+        Assert.True(preview.IsRecordingActive);
+    }
+
+    [Fact]
+    public void SurfaceLossHidesPreviewAndNotifiesItsOwnerOnce()
+    {
+        var preview = new CameraRecordingPreview();
+        var session = Guid.NewGuid();
+        var lost = new List<Guid>();
+        preview.SurfaceLost += lost.Add;
+        preview.Arm(session);
+        preview.OnSurfaceLost();
+        Assert.Empty(lost);
+        preview.RecordingStarted(session);
+        preview.OnSurfaceLost();
+        preview.OnSurfaceLost();
+        Assert.False(preview.IsRecordingActive);
+        Assert.Equal(new[] { session }, lost);
+        Assert.NotNull(preview.Error);
+    }
+
+    [Fact]
+    public void StoppingRevokesTheSurfaceOnceAndRejectsLateStarts()
+    {
+        var preview = new CameraRecordingPreview();
+        var session = Guid.NewGuid();
+        var revoked = new List<Guid>();
+        preview.SurfaceRevoked += revoked.Add;
+        preview.Arm(session);
+        preview.RecordingStarted(session);
+        preview.RecordingStopped(session);
+        preview.RecordingStopped(session);
+        preview.RecordingStarted(session);
+        Assert.False(preview.IsRecordingActive);
+        Assert.Equal(new[] { session }, revoked);
+    }
+
     [Fact]
     public async Task RecordingStartIsConfirmedBeforeCompletion()
     {

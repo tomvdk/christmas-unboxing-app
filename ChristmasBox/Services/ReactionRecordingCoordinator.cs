@@ -135,7 +135,29 @@ public sealed class ReactionRecordingCoordinator : ObservableObject
             return;
         }
 
-        var opening = new Opening(Guid.NewGuid(), generation, _indicatorVisible, _options);
+        var id = Guid.NewGuid();
+        var options = _options;
+        if (options.Preview is { } preview)
+        {
+            try
+            {
+                preview.Arm(id);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Reaction preview could not be prepared for session {SessionId}.", id);
+                try
+                {
+                    preview.RecordingStopped(id);
+                }
+                catch (Exception cleanupError)
+                {
+                    _logger.LogError(cleanupError, "Reaction preview cleanup failed for session {SessionId}.", id);
+                }
+                options = options with { Preview = null, PreviewConsent = false };
+            }
+        }
+        var opening = new Opening(id, generation, _indicatorVisible, options);
         _opening = opening;
         SetIndicator(ReactionIndicatorState.Pending);
         _logger.LogInformation("Reaction recording requested for session {SessionId}.", opening.Id);
@@ -163,6 +185,7 @@ public sealed class ReactionRecordingCoordinator : ObservableObject
             return;
         }
         opening.Ended = true;
+        StopPreview(opening);
         SetIndicator(ReactionIndicatorState.Stopping);
         opening.End.TrySetResult();
         opening.Cancellation.Cancel();
@@ -295,6 +318,7 @@ public sealed class ReactionRecordingCoordinator : ObservableObject
             }
             _dispatch(() =>
             {
+                StopPreview(opening);
                 if (!cleanupCertain)
                 {
                     if (ReferenceEquals(_opening, opening))
@@ -394,6 +418,7 @@ public sealed class ReactionRecordingCoordinator : ObservableObject
                 return;
             }
             opening.Failed = true;
+            StopPreview(opening);
             _logger.LogError("Reaction recording failed for {SessionId}: {Error}.", outcome.SessionId, outcome.Error);
             if (opening.Generation == _generation && !opening.Ended)
             {
@@ -409,6 +434,7 @@ public sealed class ReactionRecordingCoordinator : ObservableObject
         if (ReferenceEquals(_opening, opening) && opening.Generation == _generation && !opening.Ended)
         {
             opening.Failed = true;
+            StopPreview(opening);
             SetIndicator(ReactionIndicatorState.Unavailable);
         }
     });
@@ -418,9 +444,22 @@ public sealed class ReactionRecordingCoordinator : ObservableObject
         if (ReferenceEquals(_opening, opening) && opening.Generation == _generation && !opening.Ended)
         {
             opening.Failed = true;
+            StopPreview(opening);
             SetIndicator(ReactionIndicatorState.Stopping);
         }
     });
+
+    private void StopPreview(Opening opening)
+    {
+        try
+        {
+            opening.Options.Preview?.RecordingStopped(opening.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Reaction preview cleanup failed for session {SessionId}.", opening.Id);
+        }
+    }
 
     private void SetIndicator(ReactionIndicatorState state)
     {

@@ -19,10 +19,10 @@
             <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label Text="Mijn verhalen" FontSize="24" FontAttributes="Bold"
                        TextColor="White" VerticalOptions="Center" />
-                <HorizontalStackLayout Grid.Column="1" Spacing="8">
+                <VerticalStackLayout x:Name="HeaderActions" Grid.Column="1" Spacing="8">
                     <Button Text="+ Nieuw verhaal" Clicked="OnNewClicked"
                             IsEnabled="{Binding IsNotBusy}" />
-                </HorizontalStackLayout>
+                </VerticalStackLayout>
             </Grid>
             <Grid Grid.Row="2">
                 <CollectionView ItemsSource="{Binding Experiences}" SelectionMode="None"
