@@ -8,6 +8,52 @@ namespace ChristmasBox.Tests;
 public sealed class ReactionRecordingTestTests
 {
     [Fact]
+    public void ProductionPreviewDoesNotRequireTheTestLaunchFlag()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml.cs"));
+        var source = File.ReadAllText(path);
+        Assert.DoesNotContain("unfold_preview_test", source);
+        var methodStart = source.IndexOf("private CameraRecordingPreview? GetReactionPreview()", StringComparison.Ordinal);
+        Assert.True(methodStart >= 0);
+        var methodEnd = source.IndexOf("private void OnReactionPreviewStateChanged", methodStart, StringComparison.Ordinal);
+        Assert.True(methodEnd > methodStart);
+        var method = source[methodStart..methodEnd];
+        Assert.Contains("#if ANDROID", method);
+        Assert.DoesNotContain("DEBUG", method);
+        Assert.Contains("new CameraRecordingPreview()", method);
+    }
+
+    [Fact]
+    public void ProductionReactionRecordingIsOffByDefault()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml"));
+        var page = XDocument.Load(path);
+        XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2009/xaml";
+        var checkbox = page.Descendants(maui + "CheckBox")
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "ReactionRecordingEnabled");
+
+        Assert.NotEqual("True", (string?)checkbox.Attribute("IsChecked"));
+    }
+
+    [Fact]
+    public void RecordingConsentDisclosesTheVisibleCameraPreview()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml"));
+        var page = XDocument.Load(path);
+        XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2009/xaml";
+        var checkbox = page.Descendants(maui + "CheckBox")
+            .Single(element => (string?)element.Attribute(xaml + "Name") == "DeveloperRecordingConsent");
+        var declaration = Assert.Single(checkbox.Parent!.Elements(maui + "Label"));
+
+        Assert.Contains("weergave van het camerabeeld", (string?)declaration.Attribute("Text"));
+    }
+
+    [Fact]
     public void ProductionPreviewOverlayKeepsTheStopTargetAboveThePreview()
     {
         var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,

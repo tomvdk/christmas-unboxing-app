@@ -285,13 +285,13 @@
                                             <RadioButton x:Name="DeveloperAudioMode" GroupName="RecordingMode"
                                                          Content="Met geluid" TextColor="{DynamicResource TextPrimaryColor}" />
                                         </HorizontalStackLayout>
-                                        <Label Text="De frontcamera legt het uitpakmoment vast. Met geluid worden ook stemmen en omgevingsgeluiden opgenomen; de video kan hoorbaar zijn."
+                                        <Label Text="De frontcamera legt het uitpakmoment vast en het live camerabeeld is zichtbaar tijdens de opname. Met geluid worden ook stemmen en omgevingsgeluiden opgenomen; de video kan hoorbaar zijn."
                                                FontSize="12" TextColor="{DynamicResource TextSecondaryColor}" />
                                         <Label Text="De opname komt in de galerij van dit toestel. Galerij-apps kunnen volgens de apparaatinstellingen een back-up maken."
                                                FontSize="12" TextColor="{DynamicResource TextSecondaryColor}" />
                                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
                                             <CheckBox x:Name="DeveloperRecordingConsent" />
-                                            <Label Grid.Column="1" Text="Ik bevestig dat de ontvanger is geïnformeerd en mondeling toestemming heeft gegeven voor opname, ook van geluid indien gekozen."
+                                            <Label Grid.Column="1" Text="Ik bevestig dat de ontvanger is geïnformeerd en mondeling toestemming heeft gegeven voor opname en weergave van het camerabeeld, en voor geluid indien gekozen."
                                                    FontSize="13" TextColor="{DynamicResource TextPrimaryColor}" VerticalOptions="Center" />
                                         </Grid>
                                         <Button x:Name="DeveloperPreflightButton" Text="Controleer camera en toestemming"

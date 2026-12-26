@@ -3,6 +3,7 @@ using ChristmasBox.Converters;
 using ChristmasBox.Models;
 using ChristmasBox.Services;
 using ChristmasBox.ViewModels;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Maui.Storage;
 using Moq;
@@ -12,15 +13,195 @@ namespace ChristmasBox.Tests;
 public sealed class PlaybackControlsTests
 {
     [Theory]
-    [InlineData(0, 15, 8)]
-    [InlineData(7, 15, 8)]
-    [InlineData(8, 15, 8)]
-    [InlineData(12, 15, 12)]
-    [InlineData(0, 16, 8)]
+    [InlineData(0, 15, 11)]
+    [InlineData(14, 15, 11)]
+    [InlineData(0, 10, 7)]
     [InlineData(0, 1, 1)]
-    public void UnboxingVolumeIsAtLeastHalfAndNeverReduced(int current, int maximum, int expected)
+    [InlineData(0, 0, 0)]
+    public void VolumeUsesSeventyPercentRoundedUpWithinStreamRange(int original, int maximum, int expected)
     {
-        Assert.Equal(expected, MainViewModel.GetUnboxingVolume(current, maximum));
+        var audio = new TestMediaVolume(original, maximum);
+        using var session = CreateVolumeSession(CreatePlayingModel(), audio);
+
+        session.Begin();
+
+        Assert.Equal(expected, audio.Current);
+        Assert.InRange(audio.Current, 0, maximum);
+    }
+
+    [Fact]
+    public void VolumeCapturesOriginalOnceAndDoesNotEnforceItAgain()
+    {
+        var audio = new TestMediaVolume(3, 10);
+        using var session = CreateVolumeSession(CreatePlayingModel(), audio);
+
+        var generation = session.Begin();
+        audio.Current = 8;
+        Assert.Equal(generation, session.Begin());
+        Assert.Equal(new[] { 7 }, audio.SetAttempts);
+
+        session.End(generation);
+        Assert.Equal(8, audio.Current);
+    }
+
+    [Fact]
+    public void RepeatedPlaybackAttemptKeepsTheFirstSnapshot()
+    {
+        var audio = new TestMediaVolume(3, 10);
+        using var session = CreateVolumeSession(CreatePlayingModel(), audio);
+        var generation = session.Begin();
+        var readsAfterStart = audio.ReadCount;
+
+        Assert.Equal(generation, session.Begin());
+        Assert.Equal(readsAfterStart, audio.ReadCount);
+        session.End(generation);
+
+        Assert.Equal(3, audio.Current);
+        Assert.Equal(new[] { 7, 3 }, audio.SetAttempts);
+    }
+
+    [Fact]
+    public void VolumeAlreadyAtTargetDoesNotChangeOrRestoreIt()
+    {
+        var audio = new TestMediaVolume(7, 10);
+        using var session = CreateVolumeSession(CreatePlayingModel(), audio);
+
+        var generation = session.Begin();
+        session.End(generation);
+
+        Assert.Empty(audio.SetAttempts);
+    }
+
+    [Theory]
+    [InlineData("close")]
+    [InlineData("cancel")]
+    [InlineData("playback-error")]
+    [InlineData("window-stop")]
+    [InlineData("page-exit")]
+    public void EndingAnOpeningRestoresTheOriginalVolume(string reason)
+    {
+        var model = CreatePlayingModel();
+        var audio = new TestMediaVolume(3, 10);
+        using var session = CreateVolumeSession(model, audio);
+        session.Begin();
+
+        switch (reason)
+        {
+            case "close":
+                model.HandleBoxEvent(new BoxEventReceivedEventArgs(BoxEventType.BoxClosed, 2));
+                break;
+            case "cancel":
+                model.CancelReadyMode();
+                break;
+            case "playback-error":
+                model.ReportPlaybackFailure("decoder");
+                break;
+            case "window-stop":
+                session.EndActive();
+                model.CancelReadyMode();
+                break;
+            case "page-exit":
+                session.Dispose();
+                break;
+        }
+
+        Assert.Equal(3, audio.Current);
+        Assert.Equal(new[] { 7, 3 }, audio.SetAttempts);
+    }
+
+    [Fact]
+    public void EndingScreenDoesNotRestoreTheVolume()
+    {
+        var model = CreatePlayingModel();
+        var audio = new TestMediaVolume(3, 10);
+        using var session = CreateVolumeSession(model, audio);
+        session.Begin();
+
+        Assert.True(model.TryBeginEndingTransition(out var revision));
+        Assert.True(model.CompleteEndingTransition(revision));
+
+        Assert.Equal(7, audio.Current);
+        Assert.Equal(new[] { 7 }, audio.SetAttempts);
+    }
+
+    [Fact]
+    public void VolumeRestorationIsIdempotentAcrossCleanupPaths()
+    {
+        var model = CreatePlayingModel();
+        var audio = new TestMediaVolume(3, 10);
+        using var session = CreateVolumeSession(model, audio);
+        var generation = session.Begin();
+
+        model.HandleBoxEvent(new BoxEventReceivedEventArgs(BoxEventType.BoxClosed, 2));
+        model.CancelReadyMode();
+        session.End(generation);
+        session.EndActive();
+
+        Assert.Equal(new[] { 7, 3 }, audio.SetAttempts);
+    }
+
+    [Fact]
+    public void RapidCloseAndOpenCannotBeRestoredByAnOldGeneration()
+    {
+        var model = CreatePlayingModel();
+        var audio = new TestMediaVolume(3, 10);
+        using var session = CreateVolumeSession(model, audio);
+        var oldGeneration = session.Begin();
+        model.HandleBoxEvent(new BoxEventReceivedEventArgs(BoxEventType.BoxClosed, 2));
+        audio.Current = 5;
+
+        var newGeneration = session.Begin();
+        session.End(oldGeneration);
+
+        Assert.NotEqual(oldGeneration, newGeneration);
+        Assert.Equal(7, audio.Current);
+        session.End(newGeneration);
+        Assert.Equal(5, audio.Current);
+        Assert.Equal(new[] { 7, 3, 7, 5 }, audio.SetAttempts);
+    }
+
+    [Theory]
+    [InlineData("read")]
+    [InlineData("set")]
+    [InlineData("verify")]
+    [InlineData("verify-read")]
+    public void FailedInitialAdjustmentDoesNotCreateRestorationOwnership(string failure)
+    {
+        var audio = new TestMediaVolume(3, 10)
+        {
+            FailReads = failure == "read",
+            FailReadOnCall = failure == "verify-read" ? 2 : null,
+            FailSetValue = failure == "set" ? 7 : null,
+            IgnoreSets = failure == "verify"
+        };
+        using var session = CreateVolumeSession(CreatePlayingModel(), audio);
+
+        Assert.Throws<InvalidOperationException>(() => session.Begin());
+        session.EndActive();
+
+        Assert.Equal(failure == "read" ? Array.Empty<int>() : new[] { 7 }, audio.SetAttempts);
+    }
+
+    [Theory]
+    [InlineData("read")]
+    [InlineData("set")]
+    [InlineData("verify")]
+    public void FailedRestorationIsLoggedAndNotRetried(string failure)
+    {
+        var model = CreatePlayingModel();
+        var audio = new TestMediaVolume(3, 10);
+        var logger = new TestLogger();
+        using var session = CreateVolumeSession(model, audio, logger);
+        var generation = session.Begin();
+        audio.FailReads = failure == "read";
+        audio.FailSetValue = failure == "set" ? 3 : null;
+        audio.IgnoreSets = failure == "verify";
+
+        session.End(generation);
+        session.End(generation);
+
+        Assert.Equal(1, logger.ErrorCount);
+        Assert.Equal(failure == "read" ? new[] { 7 } : new[] { 7, 3 }, audio.SetAttempts);
     }
 
     [Theory]
@@ -396,4 +577,55 @@ public sealed class PlaybackControlsTests
 
     private static ThemeManager CreateThemeManager() =>
         new(new ThemeRegistry(), Mock.Of<IPreferences>(), NullLogger<ThemeManager>.Instance);
+
+    private static UnboxingVolumeSession CreateVolumeSession(MainViewModel model, TestMediaVolume audio, ILogger? logger = null) =>
+        new(model, audio.Read, () => audio.Maximum, audio.Set, logger ?? NullLogger.Instance);
+
+    private sealed class TestMediaVolume(int current, int maximum)
+    {
+        public int Current { get; set; } = current;
+        public int Maximum { get; } = maximum;
+        public List<int> SetAttempts { get; } = [];
+        public bool FailReads { get; set; }
+        public int? FailReadOnCall { get; set; }
+        public int ReadCount { get; private set; }
+        public int? FailSetValue { get; set; }
+        public bool IgnoreSets { get; set; }
+
+        public int Read()
+        {
+            ReadCount++;
+            return FailReads || ReadCount == FailReadOnCall
+                ? throw new InvalidOperationException("read failed")
+                : Current;
+        }
+
+        public void Set(int value)
+        {
+            SetAttempts.Add(value);
+            if (value == FailSetValue)
+            {
+                throw new InvalidOperationException("set failed");
+            }
+            if (!IgnoreSets)
+            {
+                Current = value;
+            }
+        }
+    }
+
+    private sealed class TestLogger : ILogger
+    {
+        public int ErrorCount { get; private set; }
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Error)
+            {
+                ErrorCount++;
+            }
+        }
+    }
 }

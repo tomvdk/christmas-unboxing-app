@@ -96,15 +96,19 @@ public sealed class ReactionRecordingIntegrationTests
     public async Task AudioFailureDoesNotPublishOrInterruptPlayback()
     {
         var publications = 0;
+        var mediaVolume = 3;
         var fixture = new Fixture(publishRecording: (_, _) =>
         {
             Interlocked.Increment(ref publications);
             return Task.FromResult("content://gallery/recording");
         });
+        using var volume = new UnboxingVolumeSession(fixture.Model, () => mediaVolume,
+            () => 10, value => mediaVolume = value, NullLogger.Instance);
         var plan = fixture.Enqueue();
         fixture.Coordinator.ApprovePreflight(true, () => Task.FromResult(true),
             new(ReactionRecordingMode.VideoWithAudio, MicrophoneConsent: true));
         fixture.Open();
+        volume.Begin();
         await plan.StartCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
         plan.StartResult.SetResult(new(plan.Id, ReactionRecordingStatus.Started, plan.Path));
         await WaitForAsync(() => fixture.Coordinator.Indicator == ReactionIndicatorState.Recording);
@@ -117,7 +121,9 @@ public sealed class ReactionRecordingIntegrationTests
         Assert.Equal(0, publications);
         Assert.Equal(BoxState.Playing, fixture.Model.CurrentState);
         Assert.True(fixture.Model.IsReadyForBoxing);
+        Assert.Equal(7, mediaVolume);
         fixture.Close();
+        Assert.Equal(3, mediaVolume);
     }
 
     [Fact]

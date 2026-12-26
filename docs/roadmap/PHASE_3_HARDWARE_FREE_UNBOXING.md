@@ -1,8 +1,11 @@
 # Unfold — Fase 3: Hardware-Free Unboxing
 
-**Status:** PROPOSED  
-**Type:** Productvisie, architectuurvoorstel en ontwikkelroadmap  
-**Datum:** 26 december 2026  
+**Status:** PROPOSED
+
+**Type:** Productvisie, architectuurvoorstel en ontwikkelroadmap
+
+**Datum:** 26 december 2026
+
 **Uitgangspunt:** *Every gift has a story.*
 
 > **Besluit voor deze fase:** onderzoek een hardware-onafhankelijke Unfold-ervaring zonder de bewezen ESP32/BLE-implementatie te verwijderen. Dit document is een voorstel, geen implementatieopdracht.
@@ -245,7 +248,7 @@ Het Stop-opname-icoon moet altijd uitsluitend de opname stoppen, niet het verhaa
 
 Regressie per ondersteunde trigger:
 - start in Ready, geen dubbele OPEN;
-- normale video, 60%-volume en eindscherm;
+- normale video, 70%-volume en eindscherm;
 - Capture the Moment uit, video-only en audio;
 - REC/Stop, livepreview en galerij-MP4;
 - stoppen/resetten en opnieuw klaarzetten;

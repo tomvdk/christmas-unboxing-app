@@ -54,6 +54,7 @@
     <Compile Include="..\ChristmasBox\Services\ReactionRecordingSignals.cs" Link="Services\ReactionRecordingSignals.cs" />
     <Compile Include="..\ChristmasBox\Services\ReactionRecordingSessions.cs" Link="Services\ReactionRecordingSessions.cs" />
     <Compile Include="..\ChristmasBox\Services\ReactionRecordingCoordinator.cs" Link="Services\ReactionRecordingCoordinator.cs" />
+    <Compile Include="..\ChristmasBox\Services\UnboxingVolumeSession.cs" Link="Services\UnboxingVolumeSession.cs" />
     <Compile Include="..\ChristmasBox\Services\ReactionGalleryPublisher.cs" Link="Services\ReactionGalleryPublisher.cs" />
     <Compile Include="..\ChristmasBox\Services\VideoCatalogService.cs" Link="Services\VideoCatalogService.cs" />
     <Compile Include="..\ChristmasBox\ViewModels\MainViewModel.cs" Link="ViewModels\MainViewModel.cs" />

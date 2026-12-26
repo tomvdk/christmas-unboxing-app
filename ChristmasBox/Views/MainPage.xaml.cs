@@ -49,6 +49,7 @@ public partial class MainPage : ContentPage
     private VisualElement[] _revealingChoices = [];
 #if ANDROID
     private readonly WizardSwipeTracker _wizardSwipe = new();
+    private UnboxingVolumeSession? _unboxingVolume;
     private bool _isWizardTransitioning;
     private int _wizardTransitionRevision;
 #endif
@@ -192,6 +193,13 @@ public partial class MainPage : ContentPage
     {
         base.OnAppearing();
         _isActive = true;
+#if ANDROID
+        _unboxingVolume = new UnboxingVolumeSession(_viewModel,
+            () => GetAudioManager().GetStreamVolume(Android.Media.Stream.Music),
+            () => GetAudioManager().GetStreamMaxVolume(Android.Media.Stream.Music),
+            volume => GetAudioManager().SetStreamVolume(Android.Media.Stream.Music, volume, default),
+            _logger);
+#endif
         _lastOrientationVideo = _viewModel.SelectedVideo;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         if (_viewModel.ReactionRecording is { } recording)
@@ -353,6 +361,10 @@ public partial class MainPage : ContentPage
 
     protected override void OnDisappearing()
     {
+#if ANDROID
+        _unboxingVolume?.Dispose();
+        _unboxingVolume = null;
+#endif
         if (_reactionPreview is not null && _showingDeviceSelection)
         {
             _viewModel.ReactionRecording?.EndPreparation();
@@ -586,7 +598,12 @@ public partial class MainPage : ContentPage
                 _confirmationCancellation?.Cancel();
                 if (_isPreparedExperience && _isActive && !_returnToLibraryOnResume)
                 {
+                    var readyRequest = _readyRequestCancellation;
                     await Task.Yield();
+                    if (!ReferenceEquals(readyRequest, _readyRequestCancellation) || _viewModel.IsReadyForBoxing)
+                    {
+                        return;
+                    }
                     if (!_viewModel.IsConnected)
                     {
                         await DialogHost.ShowAsync(new UnfoldActionDialog("Verbinding verloren",
@@ -597,7 +614,10 @@ public partial class MainPage : ContentPage
                         await DialogHost.ShowAsync(new UnfoldActionDialog("Video afspelen mislukt",
                             _viewModel.StatusText, "OK"));
                     }
-                    await ReturnToExperiencesAsync();
+                    if (ReferenceEquals(readyRequest, _readyRequestCancellation) && !_viewModel.IsReadyForBoxing)
+                    {
+                        await ReturnToExperiencesAsync();
+                    }
                 }
             }
         }
@@ -818,7 +838,9 @@ public partial class MainPage : ContentPage
         {
             try
             {
-                EnsureUnboxingVolume();
+#if ANDROID
+                (_unboxingVolume ?? throw new InvalidOperationException("De volumeregeling is niet beschikbaar.")).Begin();
+#endif
             }
             catch (Exception ex)
             {
@@ -833,35 +855,14 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private void EnsureUnboxingVolume()
-    {
 #if ANDROID
-        var audio = GetActivity().GetSystemService(
+    private Android.Media.AudioManager GetAudioManager() =>
+        GetActivity().GetSystemService(
             Android.Content.Context.AudioService)
             as Android.Media.AudioManager
             ?? throw new InvalidOperationException(
                 "De audio-instellingen zijn niet beschikbaar.");
-
-        var current = audio.GetStreamVolume(Android.Media.Stream.Music);
-        var maximum = audio.GetStreamMaxVolume(Android.Media.Stream.Music);
-
-        var target = (int)Math.Ceiling(maximum * 0.60);
-
-        if (current != target)
-        {
-            audio.SetStreamVolume(
-                Android.Media.Stream.Music,
-                target,
-                default);
-
-            if (audio.GetStreamVolume(Android.Media.Stream.Music) != target)
-            {
-                throw new InvalidOperationException(
-                    "Het mediavolume kon niet op 60% worden ingesteld.");
-            }
-        }
 #endif
-    }
 
     private void ApplyPlaybackBrightness()
     {
@@ -1033,6 +1034,9 @@ public partial class MainPage : ContentPage
 
     private void OnWindowStopped(object? sender, EventArgs e)
     {
+#if ANDROID
+        _unboxingVolume?.EndActive();
+#endif
         ResetDeveloperRecordingPreflight();
         if (_isPreparedExperience)
         {
@@ -1250,7 +1254,7 @@ public partial class MainPage : ContentPage
 #endif
             var recording = _viewModel.ReactionRecording
                 ?? throw new InvalidOperationException("De opnamecoördinator is niet beschikbaar.");
-            var preview = GetReactionPreviewForTest();
+            var preview = GetReactionPreview();
             recording.ApprovePreflight(DeveloperRecordingConsent.IsChecked, IsRecordingIndicatorVisibleAsync,
                 new(withAudio ? ReactionRecordingMode.VideoWithAudio : ReactionRecordingMode.VideoOnly,
                     withAudio && DeveloperRecordingConsent.IsChecked,
@@ -1275,13 +1279,9 @@ public partial class MainPage : ContentPage
     private void OnStopReactionRecordingClicked(object? sender, EventArgs e) =>
         _viewModel.ReactionRecording?.StopByUser();
 
-    private CameraRecordingPreview? GetReactionPreviewForTest()
+    private CameraRecordingPreview? GetReactionPreview()
     {
 #if ANDROID
-        if (Platform.CurrentActivity?.Intent?.GetBooleanExtra("unfold_preview_test", false) != true)
-        {
-            return null;
-        }
         if (_reactionPreview is not null)
         {
             return _reactionPreview;

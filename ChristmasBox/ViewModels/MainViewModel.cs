@@ -176,14 +176,6 @@ public partial class MainViewModel : ObservableObject
 
     public bool CanManageOwnVideo => CanSelectVideo && !IsDetectingVideoOrientation && SelectedVideo?.IsImported == true;
 
-    internal static int GetUnboxingVolume(int currentVolume, int maximumVolume)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumVolume);
-        ArgumentOutOfRangeException.ThrowIfNegative(currentVolume);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(currentVolume, maximumVolume);
-        return Math.Max(currentVolume, maximumVolume / 2 + maximumVolume % 2);
-    }
-
     public async Task LoadVideosAsync(bool reload = false)
     {
         if (!reload && Videos.Count > 0)
