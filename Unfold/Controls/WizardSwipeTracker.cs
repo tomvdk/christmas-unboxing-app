@@ -1,4 +1,4 @@
-namespace ChristmasBox.Controls;
+namespace Unfold.Controls;
 
 internal sealed class WizardSwipeTracker
 {

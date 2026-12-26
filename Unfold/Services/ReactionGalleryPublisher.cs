@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 internal sealed record ReactionGalleryEntry(string Uri, bool IsPending);
 

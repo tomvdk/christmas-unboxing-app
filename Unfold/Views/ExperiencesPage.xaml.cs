@@ -1,10 +1,10 @@
-using ChristmasBox.Controls;
-using ChristmasBox.ViewModels;
+using Unfold.Controls;
+using Unfold.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using SavedExperience = ChristmasBox.Models.Library.ExperienceDefinition;
+using SavedExperience = Unfold.Models.Library.ExperienceDefinition;
 
-namespace ChristmasBox.Views;
+namespace Unfold.Views;
 
 public partial class ExperiencesPage : ContentPage
 {

@@ -1,4 +1,4 @@
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 internal readonly record struct ReactionRecordingRunResult(
     ReactionRecordingOutcome Outcome, bool ResourcesReleased);

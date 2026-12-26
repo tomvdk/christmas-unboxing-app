@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
-using ChristmasBox.Services;
+using Unfold.Services;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ReactionGalleryPublisherTests
 {

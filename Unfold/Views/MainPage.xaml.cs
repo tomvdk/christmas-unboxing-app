@@ -1,15 +1,15 @@
 using System.ComponentModel;
-using ChristmasBox.Controls;
-using ChristmasBox.Models;
-using ChristmasBox.Services;
-using ChristmasBox.ViewModels;
+using Unfold.Controls;
+using Unfold.Models;
+using Unfold.Services;
+using Unfold.ViewModels;
 using CommunityToolkit.Maui.Core;
 using CommunityToolkit.Maui.Views;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace ChristmasBox.Views;
+namespace Unfold.Views;
 
 public partial class MainPage : ContentPage
 {

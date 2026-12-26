@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
-    x:Class="ChristmasBox.Views.DeviceSelectionPage"
+    x:Class="Unfold.Views.DeviceSelectionPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:controls="clr-namespace:ChristmasBox.Controls"
-    xmlns:vm="clr-namespace:ChristmasBox.ViewModels"
-    xmlns:models="clr-namespace:ChristmasBox.Models"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    xmlns:vm="clr-namespace:Unfold.ViewModels"
+    xmlns:models="clr-namespace:Unfold.Models"
     x:DataType="vm:DeviceSelectionViewModel"
     Shell.NavBarIsVisible="False"
     NavigationPage.HasNavigationBar="False"

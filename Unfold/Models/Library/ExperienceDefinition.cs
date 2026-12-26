@@ -1,4 +1,4 @@
-namespace ChristmasBox.Models.Library;
+namespace Unfold.Models.Library;
 
 public sealed record ExperienceDefinition(
     Guid Id,

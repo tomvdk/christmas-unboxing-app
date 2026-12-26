@@ -1,7 +1,7 @@
 ﻿using Android.App;
 using Android.Runtime;
 
-namespace ChristmasBox;
+namespace Unfold;
 
 [Application]
 public class MainApplication : MauiApplication

@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using ExperienceDefinition = ChristmasBox.Models.Library.ExperienceDefinition;
+using ExperienceDefinition = Unfold.Models.Library.ExperienceDefinition;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public sealed class ExperienceRepository
 {

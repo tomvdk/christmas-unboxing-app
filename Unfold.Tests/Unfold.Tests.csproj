@@ -1,0 +1,70 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Maui.Essentials" Version="10.0.110" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Moq" Version="4.21.0" />
+    <PackageReference Include="Plugin.BLE" Version="3.2.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Microsoft.Maui.ApplicationModel" />
+    <Using Include="Microsoft.Maui.Devices" />
+    <Compile Include="..\Unfold\CameraPocRouteGuard.cs" Link="CameraPocRouteGuard.cs" />
+    <Compile Include="..\Unfold\Models\BoxState.cs" Link="Models\BoxState.cs" />
+    <Compile Include="..\Unfold\Models\PlaybackOrientation.cs" Link="Models\PlaybackOrientation.cs" />
+    <Compile Include="..\Unfold\Models\BleDeviceOption.cs" Link="Models\BleDeviceOption.cs" />
+    <Compile Include="..\Unfold\Models\BoxEventReceivedEventArgs.cs" Link="Models\BoxEventReceivedEventArgs.cs" />
+    <Compile Include="..\Unfold\Models\BoxEventType.cs" Link="Models\BoxEventType.cs" />
+    <Compile Include="..\Unfold\Models\VideoOption.cs" Link="Models\VideoOption.cs" />
+    <Compile Include="..\Unfold\Models\VideoImportProgress.cs" Link="Models\VideoImportProgress.cs" />
+    <Compile Include="..\Unfold\Models\ThemeCategory.cs" Link="Models\ThemeCategory.cs" />
+    <Compile Include="..\Unfold\Models\ThemeVariant.cs" Link="Models\ThemeVariant.cs" />
+    <Compile Include="..\Unfold\Models\IThemeDefinition.cs" Link="Models\IThemeDefinition.cs" />
+    <Compile Include="..\Unfold\Models\ThemeDefinition.cs" Link="Models\ThemeDefinition.cs" />
+    <Compile Include="..\Unfold\Models\ExperienceDefinition.cs" Link="Models\ExperienceDefinition.cs" />
+    <Compile Include="..\Unfold\Models\Library\ExperienceDefinition.cs" Link="Models\Library\ExperienceDefinition.cs" />
+    <Compile Include="..\Unfold\Models\WizardStep.cs" Link="Models\WizardStep.cs" />
+    <Compile Include="..\Unfold\Converters\PlaybackOrientationConverter.cs" Link="Converters\PlaybackOrientationConverter.cs" />
+    <Compile Include="..\Unfold\Controls\WizardSwipeTracker.cs" Link="Controls\WizardSwipeTracker.cs" />
+    <Compile Include="..\Unfold\Controls\CameraRecordingPreview.cs" Link="Controls\CameraRecordingPreview.cs" />
+    <Compile Include="..\Unfold\Controls\UnfoldDialogRequest.cs" Link="Controls\UnfoldDialogRequest.cs" />
+    <Compile Include="..\Unfold\Controls\ThemeArtworkImage.cs" Link="Controls\ThemeArtworkImage.cs" />
+    <Compile Include="..\Unfold\Services\ThemeRegistry.cs" Link="Services\ThemeRegistry.cs" />
+    <Compile Include="..\Unfold\Services\ThemeManager.cs" Link="Services\ThemeManager.cs" />
+    <Compile Include="..\Unfold\Services\ExperienceRepository.cs" Link="Services\ExperienceRepository.cs" />
+    <Compile Include="..\Unfold\Services\IBluetoothService.cs" Link="Services\IBluetoothService.cs" />
+    <Compile Include="..\Unfold\Services\BluetoothService.cs" Link="Services\BluetoothService.cs" />
+    <Compile Include="..\Unfold\Services\ImportedVideoStore.cs" Link="Services\ImportedVideoStore.cs" />
+    <Compile Include="..\Unfold\Services\IVideoCatalogService.cs" Link="Services\IVideoCatalogService.cs" />
+    <Compile Include="..\Unfold\Services\IReactionRecordingTestService.cs" Link="Services\IReactionRecordingTestService.cs" />
+    <Compile Include="..\Unfold\Services\ReactionRecordingTestNaming.cs" Link="Services\ReactionRecordingTestNaming.cs" />
+    <Compile Include="..\Unfold\Services\ReactionRecordingSignals.cs" Link="Services\ReactionRecordingSignals.cs" />
+    <Compile Include="..\Unfold\Services\ReactionRecordingSessions.cs" Link="Services\ReactionRecordingSessions.cs" />
+    <Compile Include="..\Unfold\Services\ReactionRecordingCoordinator.cs" Link="Services\ReactionRecordingCoordinator.cs" />
+    <Compile Include="..\Unfold\Services\UnboxingVolumeSession.cs" Link="Services\UnboxingVolumeSession.cs" />
+    <Compile Include="..\Unfold\Services\ReactionGalleryPublisher.cs" Link="Services\ReactionGalleryPublisher.cs" />
+    <Compile Include="..\Unfold\Services\VideoCatalogService.cs" Link="Services\VideoCatalogService.cs" />
+    <Compile Include="..\Unfold\ViewModels\MainViewModel.cs" Link="ViewModels\MainViewModel.cs" />
+    <Compile Include="..\Unfold\ViewModels\DeviceSelectionViewModel.cs" Link="ViewModels\DeviceSelectionViewModel.cs" />
+    <Compile Include="..\Unfold\ViewModels\ExperienceChoiceViewModel.cs" Link="ViewModels\ExperienceChoiceViewModel.cs" />
+    <Compile Include="..\Unfold\ViewModels\ExperienceWizardViewModel.cs" Link="ViewModels\ExperienceWizardViewModel.cs" />
+    <Compile Include="..\Unfold\ViewModels\ExperienceDetailViewModel.cs" Link="ViewModels\ExperienceDetailViewModel.cs" />
+    <Compile Include="..\Unfold\ViewModels\PrepareExperienceViewModel.cs" Link="ViewModels\PrepareExperienceViewModel.cs" />
+    <Compile Include="..\Unfold\ViewModels\ExperiencesViewModel.cs" Link="ViewModels\ExperiencesViewModel.cs" />
+  </ItemGroup>
+
+</Project>

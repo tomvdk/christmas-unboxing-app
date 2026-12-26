@@ -1,4 +1,4 @@
-namespace ChristmasBox.Models;
+namespace Unfold.Models;
 
 /// <summary>
 /// Event-payload die door de BluetoothService gepubliceerd wordt

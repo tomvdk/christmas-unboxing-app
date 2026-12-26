@@ -4,12 +4,12 @@ using AndroidX.Camera.Core;
 using AndroidX.Camera.Lifecycle;
 using AndroidX.Camera.Video;
 using AndroidX.Core.Content;
-using ChristmasBox.Controls;
+using Unfold.Controls;
 using AndroidX.Camera.View;
 using AndroidApplication = Android.App.Application;
 using Bundle = Android.OS.Bundle;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public sealed class ReactionRecordingTestService : IReactionRecordingTestService
 {
@@ -447,7 +447,7 @@ public sealed class ReactionRecordingTestService : IReactionRecordingTestService
     }
 }
 #else
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public sealed class ReactionRecordingTestService : IReactionRecordingTestService
 {

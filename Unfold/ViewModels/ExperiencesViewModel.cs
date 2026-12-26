@@ -1,10 +1,10 @@
 using System.Collections.ObjectModel;
-using ChristmasBox.Services;
+using Unfold.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Maui.Graphics;
-using SavedExperience = ChristmasBox.Models.Library.ExperienceDefinition;
+using SavedExperience = Unfold.Models.Library.ExperienceDefinition;
 
-namespace ChristmasBox.ViewModels;
+namespace Unfold.ViewModels;
 
 public partial class ExperiencesViewModel : ObservableObject
 {

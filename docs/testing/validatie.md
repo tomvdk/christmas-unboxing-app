@@ -5,8 +5,8 @@
 Voer vanuit de repositorymap de gerichte xUnit-tests uit:
 
 ```powershell
-dotnet test .\ChristmasBox.Tests\ChristmasBox.Tests.csproj
-dotnet build .\ChristmasBox\ChristmasBox.csproj -f net10.0-android
+dotnet test .\Unfold.Tests\Unfold.Tests.csproj
+dotnet build .\Unfold\Unfold.csproj -f net10.0-android
 ```
 
 De tests linken de platformonafhankelijke opslagcode, BLE-service en hoofd-ViewModel, met
@@ -66,6 +66,132 @@ Controleer ook de afzonderlijke voorbereidings- en activeringsflow:
   mag geen eindscherm activeren.
 - Test CLOSE, verbindingsverlies en achtergrondmodus vlak voor het video-einde,
   tijdens de fade en tijdens het eindscherm. Er mag geen late overgang optreden.
+
+## Android Debug- en Release-validatie
+
+Unfold ondersteunt Android Debug- en Release-builds.
+
+Voor definitieve hardwarevalidatie gebruiken we een
+Release-build. Debug is bedoeld voor ontwikkeling
+en diagnostische tests.
+
+### Debug-build
+
+```powershell
+dotnet build .\Unfold\Unfold.csproj `
+    -f net10.0-android `
+    -c Debug
+```
+
+Debug kan ontwikkelaarsfunctionaliteit bevatten,
+zoals de Camera PoC-testpagina.
+
+Een geslaagde Debug-test vervangt geen Release-validatie.
+
+### Release-build
+
+Genereer een standalone Release-APK:
+
+```powershell
+dotnet publish .\Unfold\Unfold.csproj `
+    -f net10.0-android `
+    -c Release `
+    -p:AndroidPackageFormats=apk
+```
+
+Dit bouwt de applicatie zonder automatische deployment.
+
+Controleer vóór installatie:
+
+- Correcte ApplicationId.
+- Correcte versie en versionCode.
+- Geldige en compatibele APK-ondertekening.
+- Standalone APK zonder vereiste density-splits.
+- Behoud van bestaande applicatiegegevens.
+
+### Veilige installatie
+
+Gebruik voor Release-validatie een gecontroleerde
+installatie van de gegenereerde APK.
+
+Belangrijk:
+
+- Gebruik geen automatische uninstall.
+- Gebruik geen `adb uninstall` om updatefouten te omzeilen.
+- Gebruik geen `adb shell pm clear`.
+- Controleer signingcompatibiliteit vóór een update.
+- Maak een back-up van onvervangbare gegevens.
+- Gebruik `-t:Run` niet voor gecontroleerde
+  Release-validatie.
+
+Een bestaande installatie moet waar mogelijk
+via een normale Android-update behouden blijven.
+
+### Debug versus Release
+
+| Onderdeel | Debug | Release |
+|---|---|---|
+| Ontwikkeling en diagnose | Ja | Nee |
+| Camera PoC | Beschikbaar indien ingeschakeld | Niet bedoeld voor eindgebruikers |
+| Capture the Moment | Ja | Ja |
+| Livecamera-preview | Ja | Ja |
+| BLE OPEN/CLOSE | Ja | Ja |
+| Volume 70% + herstel | Ja | Ja |
+| Definitieve hardwarevalidatie | Aanvullend | Vereist |
+
+Controleer dat de Camera PoC-knop niet zichtbaar
+is in de Release-gebruikersinterface.
+
+### Hardwarevalidatie na deployment
+
+Voer de definitieve Release-validatie uit op:
+
+- Samsung Galaxy Z Flip6
+- Samsung Galaxy Tab A7 SM-T500
+
+Controleer minimaal:
+
+1. App start zonder ActivityNotFoundException.
+2. Bestaande Experience Library blijft behouden
+   bij een in-place update.
+3. Geïmporteerde video's blijven beschikbaar.
+4. BLE OPEN/CLOSE werkt.
+5. Fullscreen video en geluid werken.
+6. Livecamera-preview verschijnt tijdens opname.
+7. Rode opname-indicator en Stop werken.
+8. Preview blijft zichtbaar tijdens het eindscherm.
+9. Opname wordt correct gefinaliseerd.
+10. MP4 verschijnt in Samsung Galerij.
+11. Volume wordt ingesteld op circa 70%.
+12. Oorspronkelijk volume wordt hersteld.
+13. Handmatige volumewijzigingen worden gerespecteerd.
+14. Snelle CLOSE/OPEN veroorzaakt geen dubbele sessie.
+
+Een geslaagde build of automatische test bewijst
+niet dat deployment en native Android-componenten
+correct functioneren.
+
+### Bekende deploymentproblemen
+
+**XAIAS0000 - Missing APKs for SCREEN_DENSITY**
+
+Kan ontstaan wanneer de beschikbare APK-splits
+niet overeenkomen met de schermdichtheid
+van het aangesloten toestel.
+
+Gebruik voor gecontroleerde installatie
+een geschikte standalone APK.
+
+**XARUNA7000 - ActivityNotFoundException**
+
+Controleer na project- of namespacewijzigingen
+of de geïnstalleerde APK dezelfde MainActivity
+registreert als de deployment probeert te starten.
+
+Onderzoek eerst de gegenereerde AndroidManifest
+en geïnstalleerde APK.
+
+Verwijder de geïnstalleerde app niet automatisch.
 
 ## Na het testen
 

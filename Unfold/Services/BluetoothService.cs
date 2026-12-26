@@ -1,11 +1,11 @@
-using ChristmasBox.Models;
+using Unfold.Models;
 using Microsoft.Extensions.Logging;
 using Plugin.BLE;
 using Plugin.BLE.Abstractions;
 using Plugin.BLE.Abstractions.Contracts;
 using Plugin.BLE.Abstractions.EventArgs;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public sealed class BluetoothService : IBluetoothService
 {

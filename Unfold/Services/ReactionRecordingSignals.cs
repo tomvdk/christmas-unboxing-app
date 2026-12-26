@@ -1,4 +1,4 @@
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 internal sealed class ReactionRecordingSignals
 {

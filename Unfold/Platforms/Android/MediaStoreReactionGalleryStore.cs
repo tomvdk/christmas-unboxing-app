@@ -4,10 +4,10 @@ using System.Runtime.Versioning;
 using Android.Content;
 using Android.OS;
 using Android.Provider;
-using ChristmasBox.Services;
+using Unfold.Services;
 using Uri = Android.Net.Uri;
 
-namespace ChristmasBox;
+namespace Unfold;
 
 internal sealed class MediaStoreReactionGalleryStore : IReactionGalleryStore
 {

@@ -1,6 +1,6 @@
-using ChristmasBox.Services;
+using Unfold.Services;
 
-namespace ChristmasBox.Controls;
+namespace Unfold.Controls;
 
 public sealed class CameraRecordingPreview : View, IReactionRecordingPreview
 {

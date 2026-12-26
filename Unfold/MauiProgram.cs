@@ -1,10 +1,10 @@
-﻿using ChristmasBox.Services;
-using ChristmasBox.ViewModels;
-using ChristmasBox.Views;
+﻿using Unfold.Services;
+using Unfold.ViewModels;
+using Unfold.Views;
 using CommunityToolkit.Maui;
 using Microsoft.Extensions.Logging;
 
-namespace ChristmasBox;
+namespace Unfold;
 
 public static class MauiProgram
 {

@@ -1,7 +1,7 @@
-using ChristmasBox.Services;
-using ChristmasBox.Controls;
+using Unfold.Services;
+using Unfold.Controls;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ReactionRecordingSessionsTests
 {

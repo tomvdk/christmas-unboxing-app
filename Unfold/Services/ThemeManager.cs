@@ -1,10 +1,10 @@
-using ChristmasBox.Models;
+using Unfold.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Maui.Controls;
 using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Storage;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public sealed class ThemeManager
 {

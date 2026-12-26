@@ -1,10 +1,10 @@
-using ChristmasBox.Controls;
-using ChristmasBox.Services;
-using ChristmasBox.ViewModels;
+using Unfold.Controls;
+using Unfold.Services;
+using Unfold.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-namespace ChristmasBox.Views;
+namespace Unfold.Views;
 
 public partial class ExperienceDetailPage : ContentPage
 {

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
-    x:Class="ChristmasBox.Views.ExperiencesPage"
+    x:Class="Unfold.Views.ExperiencesPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:controls="clr-namespace:ChristmasBox.Controls"
-    xmlns:vm="clr-namespace:ChristmasBox.ViewModels"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    xmlns:vm="clr-namespace:Unfold.ViewModels"
     x:DataType="vm:ExperiencesViewModel"
     Shell.NavBarIsVisible="False"
     Shell.TabBarIsVisible="False"

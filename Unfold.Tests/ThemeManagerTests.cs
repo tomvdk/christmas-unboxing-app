@@ -1,6 +1,6 @@
-using ChristmasBox.Models;
-using ChristmasBox.Services;
-using ChristmasBox.ViewModels;
+using Unfold.Models;
+using Unfold.Services;
+using Unfold.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Maui.Controls;
@@ -8,7 +8,7 @@ using Microsoft.Maui.Graphics;
 using Microsoft.Maui.Storage;
 using Moq;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ThemeManagerTests
 {
@@ -142,7 +142,7 @@ public sealed class ThemeManagerTests
         var resources = new ResourceDictionary { ["PlaybackBackgroundColor"] = Colors.Black };
         manager.Initialize(resources);
         var artworkRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            @"..\..\..\..\ChristmasBox\Resources\Themes"));
+            @"..\..\..\..\Unfold\Resources\Themes"));
         string[] paletteKeys =
         [
             "PrimaryColor", "SecondaryColor", "AccentColor", "HighlightColor",

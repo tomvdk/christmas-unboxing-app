@@ -1,7 +1,7 @@
-using ChristmasBox.Models;
-using ChristmasBox.Services;
+using Unfold.Models;
+using Unfold.Services;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ImportedVideoStoreTests : IDisposable
 {

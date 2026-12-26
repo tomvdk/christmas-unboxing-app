@@ -1,6 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 
-namespace ChristmasBox.ViewModels;
+namespace Unfold.ViewModels;
 
 public partial class PrepareExperienceViewModel : ObservableObject
 {

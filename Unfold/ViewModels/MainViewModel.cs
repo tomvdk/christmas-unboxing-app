@@ -1,10 +1,10 @@
-using ChristmasBox.Models;
-using ChristmasBox.Services;
+using Unfold.Models;
+using Unfold.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
 
-namespace ChristmasBox.ViewModels;
+namespace Unfold.ViewModels;
 
 /// <summary>
 /// Beheert de verbindingsstatus en de videomodus, zonder een UI-control te kennen.

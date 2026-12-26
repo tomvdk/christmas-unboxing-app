@@ -1,6 +1,6 @@
-using ChristmasBox.Controls;
+using Unfold.Controls;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ThemeArtworkImageTests
 {

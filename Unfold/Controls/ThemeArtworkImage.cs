@@ -1,7 +1,7 @@
 using System.ComponentModel;
-using ChristmasBox.Models;
+using Unfold.Models;
 
-namespace ChristmasBox.Controls;
+namespace Unfold.Controls;
 
 public sealed class ThemeArtworkImage : Image
 {

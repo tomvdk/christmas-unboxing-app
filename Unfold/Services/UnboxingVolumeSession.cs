@@ -1,8 +1,8 @@
 using System.ComponentModel;
-using ChristmasBox.ViewModels;
+using Unfold.ViewModels;
 using Microsoft.Extensions.Logging;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 internal sealed class UnboxingVolumeSession : IDisposable
 {

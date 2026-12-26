@@ -1,8 +1,8 @@
 using AndroidX.Camera.View;
-using ChristmasBox.Controls;
+using Unfold.Controls;
 using Microsoft.Maui.Handlers;
 
-namespace ChristmasBox.Platforms.Android;
+namespace Unfold.Platforms.Android;
 
 public sealed class CameraRecordingPreviewHandler : ViewHandler<CameraRecordingPreview, PreviewView>
 {

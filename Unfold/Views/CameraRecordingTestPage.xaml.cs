@@ -1,9 +1,9 @@
-using ChristmasBox.Services;
-using ChristmasBox.Models;
+using Unfold.Services;
+using Unfold.Models;
 using CommunityToolkit.Maui.Core;
 using CommunityToolkit.Maui.Views;
 
-namespace ChristmasBox.Views;
+namespace Unfold.Views;
 
 public partial class CameraRecordingTestPage : ContentPage
 {

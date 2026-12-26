@@ -60,7 +60,7 @@ de telefoon als Android-doel beschikbaar is. Open PowerShell in de
 repositorymap:
 
 ```powershell
-cd .\ChristmasBox
+cd .\Unfold
 dotnet build -f net10.0-android -t:Run
 ```
 
@@ -87,8 +87,8 @@ krijgen, bijvoorbeeld via USB of een powerbank.
 2. De Android-app-ID blijft `com.companyname.christmasbox`. Wijzig die niet:
    Android zou dan een andere app installeren met een nieuwe datasandbox.
    Verwijder de oude installatie niet en wis de appgegevens niet.
-3. De interne namespace, projectnaam en mappen blijven `ChristmasBox`. Dat zijn
-   geen gebruikersbranding; een brede technische rename is niet nodig voor de migratie.
+3. De interne namespace, projectnaam en mappen heten nu `Unfold`. De app-ID,
+   signing key, lokale gegevens, opslagpaden en BLE-identificatie blijven ongewijzigd.
 4. De lokale catalogus en mappen `imported-videos` en `packaged-videos` blijven
    ongewijzigd. Een in-place update behoudt eigen video's; er is geen bestandscopy-migratie nodig.
 5. De firmware mag nog steeds `ChristmasBox` adverteren. De service-UUID,

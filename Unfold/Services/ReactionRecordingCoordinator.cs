@@ -1,7 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public enum ReactionIndicatorState
 {

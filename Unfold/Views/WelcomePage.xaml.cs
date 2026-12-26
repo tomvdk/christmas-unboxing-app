@@ -1,7 +1,7 @@
-using ChristmasBox.ViewModels;
+using Unfold.ViewModels;
 using Microsoft.Maui.Controls.Shapes;
 
-namespace ChristmasBox.Views;
+namespace Unfold.Views;
 
 public partial class WelcomePage : ContentPage
 {

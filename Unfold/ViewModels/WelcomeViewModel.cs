@@ -1,4 +1,4 @@
-namespace ChristmasBox.ViewModels;
+namespace Unfold.ViewModels;
 
 public sealed class WelcomeViewModel
 {

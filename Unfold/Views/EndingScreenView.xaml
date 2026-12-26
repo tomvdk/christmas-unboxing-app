@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentView
-    x:Class="ChristmasBox.Views.EndingScreenView"
+    x:Class="Unfold.Views.EndingScreenView"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    xmlns:controls="clr-namespace:ChristmasBox.Controls"
-    xmlns:models="clr-namespace:ChristmasBox.Models"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    xmlns:models="clr-namespace:Unfold.Models"
     x:DataType="models:ExperienceDefinition"
     BackgroundColor="{DynamicResource PlaybackBackgroundColor}">
     <Grid>

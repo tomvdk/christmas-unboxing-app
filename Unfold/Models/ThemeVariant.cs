@@ -1,4 +1,4 @@
-namespace ChristmasBox.Models;
+namespace Unfold.Models;
 
 public enum ThemeVariant
 {

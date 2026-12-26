@@ -1,8 +1,8 @@
-using ChristmasBox.Services;
-using ChristmasBox.ViewModels;
+using Unfold.Services;
+using Unfold.ViewModels;
 using Microsoft.Extensions.Logging;
 
-namespace ChristmasBox.Views;
+namespace Unfold.Views;
 
 public enum DeviceSelectionResult
 {

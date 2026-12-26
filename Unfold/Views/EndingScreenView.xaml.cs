@@ -1,6 +1,6 @@
-using ChristmasBox.Models;
+using Unfold.Models;
 
-namespace ChristmasBox.Views;
+namespace Unfold.Views;
 
 public partial class EndingScreenView : ContentView
 {

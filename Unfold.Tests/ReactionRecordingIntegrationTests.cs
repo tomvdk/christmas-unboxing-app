@@ -1,14 +1,14 @@
 using System.Collections.Concurrent;
-using ChristmasBox.Controls;
-using ChristmasBox.Models;
-using ChristmasBox.Services;
-using ChristmasBox.ViewModels;
+using Unfold.Controls;
+using Unfold.Models;
+using Unfold.Services;
+using Unfold.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Maui.Storage;
 using Moq;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ReactionRecordingIntegrationTests
 {

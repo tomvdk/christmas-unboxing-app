@@ -60,7 +60,7 @@ De BLE-identificatie voor de bestaande ESP32-modus is:
 | Event-characteristic-UUID | `1743902b-4379-4c3b-b221-6b7bb74d76b2` |
 
 Deze UUID's moeten identiek zijn in de firmware en in
-[BluetoothService.cs](../../ChristmasBox/Services/BluetoothService.cs). Een UUID is
+[BluetoothService.cs](../../Unfold/Services/BluetoothService.cs). Een UUID is
 een identificatie, geen wachtwoord of beveiliging. Na een UUID-wijziging moet
 je zowel de firmware opnieuw uploaden als de bijgewerkte app installeren.
 
@@ -124,8 +124,8 @@ void loop() {
 ```
 
 De UUID's en de betekenis van byte `1` moeten overeenkomen met
-[`BluetoothService`](../../ChristmasBox/Services/BluetoothService.cs) en
-[`BoxEventType`](../../ChristmasBox/Models/BoxEventType.cs). Deze testsketch staat
+[`BluetoothService`](../../Unfold/Services/BluetoothService.cs) en
+[`BoxEventType`](../../Unfold/Models/BoxEventType.cs). Deze testsketch staat
 alleen in dit document; bewaar hem desgewenst ook als sketch in Arduino IDE.
 
 Zowel deze testsketch als [sketch_dec11a.ino](../../ESP32-Config/sketch_dec11a.ino) starten

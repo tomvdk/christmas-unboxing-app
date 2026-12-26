@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Diagnostics;
-using ChristmasBox.Models;
+using Unfold.Models;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public sealed class ImportedVideoStore
 {

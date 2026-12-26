@@ -1,11 +1,11 @@
 using System.Collections.ObjectModel;
-using ChristmasBox.Models;
-using ChristmasBox.Services;
+using Unfold.Models;
+using Unfold.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using SavedExperience = ChristmasBox.Models.Library.ExperienceDefinition;
+using SavedExperience = Unfold.Models.Library.ExperienceDefinition;
 
-namespace ChristmasBox.ViewModels;
+namespace Unfold.ViewModels;
 
 public partial class ExperienceWizardViewModel : ObservableObject
 {

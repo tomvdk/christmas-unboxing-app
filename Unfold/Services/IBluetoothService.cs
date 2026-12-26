@@ -1,6 +1,6 @@
-using ChristmasBox.Models;
+using Unfold.Models;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 /// <summary>
 /// Abstractie van de BLE-communicatie met de ChristmasBox (ESP32-S3).

@@ -1,12 +1,12 @@
-using ChristmasBox.Models;
-using ChristmasBox.Services;
-using ChristmasBox.ViewModels;
+using Unfold.Models;
+using Unfold.Services;
+using Unfold.ViewModels;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Maui.Storage;
 using Moq;
-using SavedExperience = ChristmasBox.Models.Library.ExperienceDefinition;
+using SavedExperience = Unfold.Models.Library.ExperienceDefinition;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ExperienceLibraryTests : IDisposable
 {

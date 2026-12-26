@@ -1,17 +1,66 @@
 using System.Globalization;
 using System.Xml.Linq;
-using ChristmasBox.Services;
-using ChristmasBox.Controls;
+using Unfold.Services;
+using Unfold.Controls;
+using Unfold;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class ReactionRecordingTestTests
 {
     [Fact]
+    public void CameraPocEntryPointIsDebugOnlyAndIndependentOfLibraryState()
+    {
+        var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
+            "..", "..", "..", "..", "Unfold", "Views", "ExperiencesPage.xaml.cs"));
+        var source = File.ReadAllText(path);
+        var guardStart = source.IndexOf("#if DEBUG", StringComparison.Ordinal);
+        var guardEnd = source.IndexOf("#endif", guardStart, StringComparison.Ordinal);
+        Assert.True(guardStart >= 0);
+        Assert.True(guardEnd > guardStart);
+
+        var entryPoint = source[guardStart..guardEnd];
+        Assert.Contains("new Button { Text = \"Camera PoC\" }", entryPoint);
+        Assert.Contains("HeaderActions.Children.Add(cameraPocButton)", entryPoint);
+        Assert.DoesNotContain("IsEmpty", entryPoint);
+    }
+
+    [Fact]
+    public void CameraPocShellRouteIsBlockedInReleaseBuilds()
+    {
+        var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
+        var source = File.ReadAllText(Path.Combine(root, "Unfold", "AppShell.xaml.cs"));
+        var guardStart = source.IndexOf("#if !DEBUG", StringComparison.Ordinal);
+        var guardEnd = source.IndexOf("#endif", guardStart, StringComparison.Ordinal);
+        Assert.True(guardStart >= 0);
+        Assert.True(guardEnd > guardStart);
+
+        var releaseGuard = source[guardStart..guardEnd];
+        Assert.Contains("Navigating +=", releaseGuard);
+        Assert.Contains("CameraPocRouteGuard.IsBlocked", releaseGuard);
+        Assert.Contains("args.Cancel()", releaseGuard);
+
+        var shell = File.ReadAllText(Path.Combine(root, "Unfold", "AppShell.xaml"));
+        Assert.Contains("Route=\"CameraRecordingTestPage\"", shell);
+    }
+
+    [Theory]
+    [InlineData("CameraRecordingTestPage", true)]
+    [InlineData("//CameraRecordingTestPage", true)]
+    [InlineData("//CameraRecordingTestPage?source=deep-link", true)]
+    [InlineData("//mainpage/camerarecordingtestpage", true)]
+    [InlineData("//ExperiencesPage", false)]
+    [InlineData("//MainPage/CameraRecordingTestPageExtra", false)]
+    public void CameraPocRouteGuardBlocksOnlyTheDiagnosticRoute(string target, bool expected)
+    {
+        Assert.Equal(expected, CameraPocRouteGuard.IsBlocked(target));
+    }
+
+    [Fact]
     public void ProductionPreviewDoesNotRequireTheTestLaunchFlag()
     {
         var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml.cs"));
+            "..", "..", "..", "..", "Unfold", "Views", "MainPage.xaml.cs"));
         var source = File.ReadAllText(path);
         Assert.DoesNotContain("unfold_preview_test", source);
         var methodStart = source.IndexOf("private CameraRecordingPreview? GetReactionPreview()", StringComparison.Ordinal);
@@ -28,7 +77,7 @@ public sealed class ReactionRecordingTestTests
     public void ProductionReactionRecordingIsOffByDefault()
     {
         var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml"));
+            "..", "..", "..", "..", "Unfold", "Views", "MainPage.xaml"));
         var page = XDocument.Load(path);
         XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2009/xaml";
@@ -42,7 +91,7 @@ public sealed class ReactionRecordingTestTests
     public void RecordingConsentDisclosesTheVisibleCameraPreview()
     {
         var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml"));
+            "..", "..", "..", "..", "Unfold", "Views", "MainPage.xaml"));
         var page = XDocument.Load(path);
         XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2009/xaml";
@@ -57,7 +106,7 @@ public sealed class ReactionRecordingTestTests
     public void ProductionPreviewOverlayKeepsTheStopTargetAboveThePreview()
     {
         var path = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,
-            "..", "..", "..", "..", "ChristmasBox", "Views", "MainPage.xaml"));
+            "..", "..", "..", "..", "Unfold", "Views", "MainPage.xaml"));
         var page = XDocument.Load(path);
         XNamespace maui = "http://schemas.microsoft.com/dotnet/2021/maui";
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2009/xaml";

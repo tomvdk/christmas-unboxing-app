@@ -1,11 +1,11 @@
-using ChristmasBox.Services;
+using Unfold.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Plugin.BLE.Abstractions;
 using Plugin.BLE.Abstractions.Contracts;
 using Plugin.BLE.Abstractions.EventArgs;
 
-namespace ChristmasBox.Tests;
+namespace Unfold.Tests;
 
 public sealed class BluetoothServiceTests
 {

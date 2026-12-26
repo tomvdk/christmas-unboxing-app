@@ -1,7 +1,7 @@
-using ChristmasBox.Models;
+using Unfold.Models;
 using System.Windows.Input;
 
-namespace ChristmasBox.ViewModels;
+namespace Unfold.ViewModels;
 
 public sealed class ExperienceChoiceViewModel : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {

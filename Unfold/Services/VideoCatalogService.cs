@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Globalization;
-using ChristmasBox.Models;
+using Unfold.Models;
 using Microsoft.Maui.Storage;
 
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public sealed class VideoCatalogService : IVideoCatalogService
 {

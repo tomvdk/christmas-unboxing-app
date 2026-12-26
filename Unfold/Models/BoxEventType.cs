@@ -1,4 +1,4 @@
-namespace ChristmasBox.Models;
+namespace Unfold.Models;
 
 /// <summary>
 /// De events die de ESP32-S3 via BLE kan versturen.

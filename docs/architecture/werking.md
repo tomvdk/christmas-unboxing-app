@@ -4,33 +4,33 @@
 
 | Locatie | Functie |
 |---|---|
-| [Views](../../ChristmasBox/Views) | Welkomstscherm, hoofdscherm, preview, fullscreen video en apparaatselectie |
-| [ViewModels](../../ChristmasBox/ViewModels) | Wizardnavigatie, ervaringstoestand, apparaatkeuze, welkomstscherm en unboxing-flow |
-| [Services](../../ChristmasBox/Services) | BLE, videoregister, import, lokale opslag en thema-engine |
-| [Resources/Raw](../../ChristmasBox/Resources/Raw) | Verpakte video's en `Videos.json` |
-| [Resources/Themes](../../ChristmasBox/Resources/Themes) | Thema-afbeeldingen en vervaagde achtergronden per gelegenheid |
-| [Resources/Styles](../../ChristmasBox/Resources/Styles) | Actieve gedeelde kleuren en controlstijlen |
-| [Resources/AppIcon](../../ChristmasBox/Resources/AppIcon) | Unfold-pictogram voor app-icoon en splashscreen |
-| [ChristmasBox.Tests](../../ChristmasBox.Tests) | Gerichte tests voor BLE, opslag, playbackbediening, thema's en wizardnavigatie |
+| [Views](../../Unfold/Views) | Welkomstscherm, hoofdscherm, preview, fullscreen video en apparaatselectie |
+| [ViewModels](../../Unfold/ViewModels) | Wizardnavigatie, ervaringstoestand, apparaatkeuze, welkomstscherm en unboxing-flow |
+| [Services](../../Unfold/Services) | BLE, videoregister, import, lokale opslag en thema-engine |
+| [Resources/Raw](../../Unfold/Resources/Raw) | Verpakte video's en `Videos.json` |
+| [Resources/Themes](../../Unfold/Resources/Themes) | Thema-afbeeldingen en vervaagde achtergronden per gelegenheid |
+| [Resources/Styles](../../Unfold/Resources/Styles) | Actieve gedeelde kleuren en controlstijlen |
+| [Resources/AppIcon](../../Unfold/Resources/AppIcon) | Unfold-pictogram voor app-icoon en splashscreen |
+| [Unfold.Tests](../../Unfold.Tests) | Gerichte tests voor BLE, opslag, playbackbediening, thema's en wizardnavigatie |
 | [sketch_dec11a.ino](../../ESP32-Config/sketch_dec11a.ino) | ESP32-S3-firmware met Hall-sensor en BLE-notificaties |
 
 ## Welkomstintro
 
 Bij een nieuwe appstart volgt na het native Android-splashscreen de
-[WelcomePage](../../ChristmasBox/Views/WelcomePage.xaml). Het Unfold-logo verschijnt
+[WelcomePage](../../Unfold/Views/WelcomePage.xaml). Het Unfold-logo verschijnt
 met een zachte fade-in en subtiele gouden gloed; daarna vervagen de naam en
 tagline achtereenvolgens in beeld. Na een korte pauze vervaagt het welkomsscherm
 en navigeert Shell rechtstreeks naar de ervaringsbibliotheek. De introductie wordt
 binnen dezelfde appstart niet opnieuw afgespeeld.
 
 De animaties en navigatie staan in
-[WelcomePage.xaml.cs](../../ChristmasBox/Views/WelcomePage.xaml.cs); de merknaam en
-tagline komen uit [WelcomeViewModel](../../ChristmasBox/ViewModels/WelcomeViewModel.cs).
+[WelcomePage.xaml.cs](../../Unfold/Views/WelcomePage.xaml.cs); de merknaam en
+tagline komen uit [WelcomeViewModel](../../Unfold/ViewModels/WelcomeViewModel.cs).
 De naam gebruikt Outfit Medium en de tagline Outfit Light; beide lettertypen zijn
-lokaal meegeleverd. Hun licentie staat in [Outfit-OFL.txt](../../ChristmasBox/Resources/Raw/Licenses/Outfit-OFL.txt).
+lokaal meegeleverd. Hun licentie staat in [Outfit-OFL.txt](../../Unfold/Resources/Raw/Licenses/Outfit-OFL.txt).
 De actie-iconen op de ervaringspagina zijn aangepast van
 [Material Symbols](https://github.com/google/material-design-icons) van Google;
-hun [Apache-2.0-licentie](../../ChristmasBox/Resources/Raw/Licenses/material_symbols_apache_2.txt)
+hun [Apache-2.0-licentie](../../Unfold/Resources/Raw/Licenses/material_symbols_apache_2.txt)
 wordt meegeleverd.
 De introductie duurt bij de huidige instellingen ongeveer 3,7 seconden: logo en
 titel faden rustig in, de tagline wordt van links naar rechts onthuld en de pagina
@@ -43,24 +43,24 @@ De bibliotheek laadt opgeslagen verhalen automatisch bij het openen.
 
 ## Mijn verhalen
 
-De [ExperiencesPage](../../ChristmasBox/Views/ExperiencesPage.xaml) toont kaarten met
+De [ExperiencesPage](../../Unfold/Views/ExperiencesPage.xaml) toont kaarten met
 naam, gelegenheid, sfeer en thema-afbeelding. Tik op een kaart om de
-[detailpagina](../../ChristmasBox/Views/ExperienceDetailPage.xaml) te openen. Daar zie je
+[detailpagina](../../Unfold/Views/ExperienceDetailPage.xaml) te openen. Daar zie je
 ook de gekozen video, titel en boodschap en kun je het verhaal voorbereiden,
 bewerken, dupliceren of verwijderen. **Bewerken** opent de wizard met de opgeslagen
 waarden en toont een laadscherm zolang die wordt geopend. **Dupliceren** maakt een
 onafhankelijke kopie met `(Kopie)` achter de naam; **Verwijderen** vraagt bevestiging.
 
 Appmeldingen, bevestigingen en invoervragen gebruiken de gedeelde
-[UnfoldDialog](../../ChristmasBox/Controls/UnfoldDialog.xaml). Terug of buiten de
+[UnfoldDialog](../../Unfold/Controls/UnfoldDialog.xaml). Terug of buiten de
 dialoog tikken annuleert de actie. Android-systeemschermen, zoals de
 bestandskiezer en permissieverzoeken, blijven van het besturingssysteem.
 
-[ExperienceRepository](../../ChristmasBox/Services/ExperienceRepository.cs) bewaart de
+[ExperienceRepository](../../Unfold/Services/ExperienceRepository.cs) bewaart de
 bibliotheek als JSON in `AppDataDirectory/experiences.json`. Opslaan gebeurt via
 een tijdelijk bestand; een onleesbare bibliotheek geeft een foutmelding en wordt
 niet overschreven. De opgeslagen
-[ExperienceDefinition](../../ChristmasBox/Models/Library/ExperienceDefinition.cs) is
+[ExperienceDefinition](../../Unfold/Models/Library/ExperienceDefinition.cs) is
 afzonderlijk van de bestaande afspeelsnapshot met dezelfde naam.
 Video's worden niet gekopieerd bij dupliceren. Een eigen video die door een
 opgeslagen verhaal wordt gebruikt, kan pas worden verwijderd nadat alle
@@ -71,8 +71,8 @@ automatisch naar een nieuw verhaal overgenomen.
 
 ## Experience-wizard
 
-De [MainPage](../../ChristmasBox/Views/MainPage.xaml) gebruikt
-[ExperienceWizardViewModel](../../ChristmasBox/ViewModels/ExperienceWizardViewModel.cs)
+De [MainPage](../../Unfold/Views/MainPage.xaml) gebruikt
+[ExperienceWizardViewModel](../../Unfold/ViewModels/ExperienceWizardViewModel.cs)
 om de setup stap voor stap te begeleiden:
 
 1. **Gelegenheid:** Kerst, Verjaardag of Uitnodiging. Elke kaart toont de afbeelding van de eerste geregistreerde variant van die categorie.
@@ -153,7 +153,7 @@ hierbij geen nieuwe firmware of app geïnstalleerd.
 ### Apparaatkeuze en herverbinden
 
 De app selecteert niet langer automatisch het eerste apparaat met de naam
-`ChristmasBox`. [DeviceSelectionPage](../../ChristmasBox/Views/DeviceSelectionPage.xaml)
+`ChristmasBox`. [DeviceSelectionPage](../../Unfold/Views/DeviceSelectionPage.xaml)
 toont compatibele BLE-advertenties met naam, apparaat-ID en indicatieve
 signaalsterkte. Apparaten met dezelfde naam blijven afzonderlijk selecteerbaar.
 Een naamloos apparaat krijgt een naam op basis van zijn korte ID.
@@ -225,12 +225,12 @@ niet nodig. Er wordt in deze versie geen gekozen apparaat permanent onthouden.
 
 ### Meegeleverde en eigen video's
 
-De meegeleverde videokeuzelijst komt uit [Videos.json](../../ChristmasBox/Resources/Raw/Videos.json).
+De meegeleverde videokeuzelijst komt uit [Videos.json](../../Unfold/Resources/Raw/Videos.json).
 Deze lijst is standaard leeg: voeg een eigen video toe in de app of bereid als
 ontwikkelaar een meegeleverde video voor. De lokale bestanden `Avicii.mp4` en
 `Covid-19 Quarantine Party - The Last One.mp4` worden niet verpakt.
 Om als ontwikkelaar een video toe te voegen, plaats je het `.mp4`-bestand in
-`ChristmasBox/Resources/Raw` en voeg je een invoer toe met een zichtbare `name`
+`Unfold/Resources/Raw` en voeg je een invoer toe met een zichtbare `name`
 en de exacte `fileName` aan de JSON-array toe, bijvoorbeeld:
 
 ```json
@@ -287,7 +287,7 @@ is voorbereid en gebruikt dezelfde video als de unboxing-speler. Beide spelers
 gebruiken `AspectFit`, zodat het beeld niet wordt uitgerekt of bijgesneden.
 
 De `PreviewTemplate` en fullscreen `VideoTemplate` worden in
-[MainPage.xaml.cs](../../ChristmasBox/Views/MainPage.xaml.cs) gemaakt met een
+[MainPage.xaml.cs](../../Unfold/Views/MainPage.xaml.cs) gemaakt met een
 C#-object-initializer: `AndroidViewType` is een `init`-property die de huidige
 XAML source generator niet kan instellen. Beide gebruiken op Android een
 `TextureView`, zodat het videovoorbeeld met de scrollbare wizard meebeweegt.
@@ -331,12 +331,12 @@ aanpassen. Zonder eigen tekst gebruikt Unfold de standaard van de themacategorie
 Standaardteksten volgen een categoriewissel; zelf geschreven tekst blijft behouden.
 Beide velden worden per ervaring in de bibliotheek bewaard. Een leeg veld gebruikt
 de themastandaard in het fullscreen voorbeeld.
-Voor de bestaande afspeellogica maakt [ThemeManager](../../ChristmasBox/Services/ThemeManager.cs)
-een [ExperienceDefinition](../../ChristmasBox/Models/ExperienceDefinition.cs) met de
+Voor de bestaande afspeellogica maakt [ThemeManager](../../Unfold/Services/ThemeManager.cs)
+een [ExperienceDefinition](../../Unfold/Models/ExperienceDefinition.cs) met de
 videonaam, themadefinitie en uiteindelijke teksten. De instellingen blijven
 vergrendeld gedurende de hele opening, inclusief het eindscherm.
 
-De toestandsmachine in [MainViewModel](../../ChristmasBox/ViewModels/MainViewModel.cs):
+De toestandsmachine in [MainViewModel](../../Unfold/ViewModels/MainViewModel.cs):
 
 ```text
 Ready (Waiting + IsReadyForBoxing)
@@ -345,7 +345,7 @@ Ready (Waiting + IsReadyForBoxing)
   -> CLOSE -> Ready
 ```
 
-[EndingScreenView](../../ChristmasBox/Views/EndingScreenView.xaml) gebruikt de gedeelde
+[EndingScreenView](../../Unfold/Views/EndingScreenView.xaml) gebruikt de gedeelde
 `ThemeBackgroundImage`, `OverlayColor`, `TextPrimaryColor`, `TextSecondaryColor`
 voor artwork, overlay en tekst. De persoonlijke titel en boodschap staan
 horizontaal gecentreerd, iets boven het midden; de themanaam wordt niet getoond.
@@ -359,7 +359,7 @@ in portrait begint de achtergrond links; in landscape blijft de uitsnede gecentr
 De afbeeldingsuitsnede wordt berekend op basis van de werkelijke artworkafmetingen.
 
 Het eindscherm wordt tijdens de fade achter de laatste videoframe geplaatst.
-[MainPage](../../ChristmasBox/Views/MainPage.xaml.cs) vervaagt de video met
+[MainPage](../../Unfold/Views/MainPage.xaml.cs) vervaagt de video met
 `FadeToAsync` en gebruikt alleen voor de fullscreen speler Android `TextureView`,
 omdat de standaard `SurfaceView` geen betrouwbare transparantie ondersteunt.
 Decoder, bronselectie, geluid en `AspectFit` blijven verder ongewijzigd.
@@ -376,11 +376,11 @@ stopt en reset de speler naar 0, verschijnen het zwarte gereedscherm en een kort
 succesgeluid. Bij fouten of verlaten van de gereedstand verschijnt het menu in
 plaats van een eindscherm.
 
-[BluetoothService](../../ChristmasBox/Services/BluetoothService.cs) beheert discovery,
-verbinden en protocol-events. [MainViewModel](../../ChristmasBox/ViewModels/MainViewModel.cs) verwerkt
+[BluetoothService](../../Unfold/Services/BluetoothService.cs) beheert discovery,
+verbinden en protocol-events. [MainViewModel](../../Unfold/ViewModels/MainViewModel.cs) verwerkt
 die op de main thread en beheert de toestand.
-[MainPage](../../ChristmasBox/Views/MainPage.xaml.cs) bestuurt de `MediaElement`.
-[MainActivity](../../ChristmasBox/Platforms/Android/MainActivity.cs) verbergt tijdens
+[MainPage](../../Unfold/Views/MainPage.xaml.cs) bestuurt de `MediaElement`.
+[MainActivity](../../Unfold/Platforms/Android/MainActivity.cs) verbergt tijdens
 videomodus de Android-systeembalken en gebruikt `WindowManagerFlags.KeepScreenOn`.
 De navigatiebalk is verborgen. Vanaf **Klaarzetten** wordt de gekozen
 schermrichting vastgezet, ook tussen openingen. Bij verlaten van de gereedstand
@@ -389,7 +389,7 @@ wordt de oorspronkelijke schermoriëntatie hersteld. De video gebruikt
 vervorming of bijsnijden, met zwarte balken waar nodig.
 
 Het app-pictogram en splashscreen gebruiken hetzelfde
-[Unfold-pictogram](../../ChristmasBox/Resources/AppIcon/unfold_icon.svg). Het app-pictogram
+[Unfold-pictogram](../../Unfold/Resources/AppIcon/unfold_icon.svg). Het app-pictogram
 heeft een donkergroene achtergrond (`#123524`); het native splashscreen gebruikt
 nachtblauw (`#0B132B`). Na een wijziging moet je de app opnieuw installeren.
 Blijft de launcher het oude pictogram tonen, herstart dan de telefoon.
@@ -418,29 +418,29 @@ links uitgelijnd, in landscape gecentreerd. De randen kunnen worden bijgesneden.
 Bij een categorie zonder de huidige variant kiest Unfold de eerste beschikbare
 variant. Een gedeelde variant zoals Luxury blijft behouden.
 
-[Resources/Themes](../../ChristmasBox/Resources/Themes) bevat de negen geregistreerde PNG-afbeeldingen:
+[Resources/Themes](../../Unfold/Resources/Themes) bevat de negen geregistreerde PNG-afbeeldingen:
 
 | Gelegenheid | Map | Bestanden |
 |---|---|---|
-| Birthday | [Birthday](../../ChristmasBox/Resources/Themes/Birthday) | `01_birthday_celebration.png`, `02_birthday_party.png`, `03_birthday_luxury.png` |
-| Christmas | [Christmas](../../ChristmasBox/Resources/Themes/Christmas) | `01_christmas_cozy.png`, `02_christmas_magic.png`, `03_christmas_luxury.png` |
-| Invitation | [Invitation](../../ChristmasBox/Resources/Themes/Invitation) | `01_invitation_concert.png`, `02_invitation_gala.png`, `03_invitation_premium.png` |
+| Birthday | [Birthday](../../Unfold/Resources/Themes/Birthday) | `01_birthday_celebration.png`, `02_birthday_party.png`, `03_birthday_luxury.png` |
+| Christmas | [Christmas](../../Unfold/Resources/Themes/Christmas) | `01_christmas_cozy.png`, `02_christmas_magic.png`, `03_christmas_luxury.png` |
+| Invitation | [Invitation](../../Unfold/Resources/Themes/Invitation) | `01_invitation_concert.png`, `02_invitation_gala.png`, `03_invitation_premium.png` |
 
 Het bestaande Invitation Luxury-artwork (een theaterzaal) is hergebruikt als
 Concert. De andere afbeeldingen zijn alleen waar nodig hernoemd; er is geen nieuw artwork gegenereerd.
-[ChristmasBox.csproj](../../ChristmasBox/ChristmasBox.csproj) registreert de PNG's met
+[Unfold.csproj](../../Unfold/Unfold.csproj) registreert de PNG's met
 `MauiImage` en een `Link`-alias: bijvoorbeeld
 `theme_01_birthday_celebration.png`. Zo blijven de gevraagde genummerde
 bronbestanden bestaan, terwijl Android-resourcenamen met een letter beginnen.
 
-Voor elk thema staat in [Blurred](../../ChristmasBox/Resources/Themes/Blurred) een
+Voor elk thema staat in [Blurred](../../Unfold/Resources/Themes/Blurred) een
 afzonderlijke achtergrond met dezelfde naam en het achtervoegsel `_blurred`.
 Voeg bij een nieuw thema ook zo'n bestand toe; de originele afbeelding blijft
 voor de kaarten behouden. De huidige achtergronden zijn gemaakt met FFmpeg
 en een Gaussische vervaging van 25 pixels op de bronafbeelding, bijvoorbeeld:
 
 ```powershell
-ffmpeg -i .\ChristmasBox\Resources\Themes\Christmas\01_christmas_cozy.png -vf "gblur=sigma=25:steps=6" -frames:v 1 -update 1 .\ChristmasBox\Resources\Themes\Blurred\Christmas\01_christmas_cozy_blurred.png
+ffmpeg -i .\Unfold\Resources\Themes\Christmas\01_christmas_cozy.png -vf "gblur=sigma=25:steps=6" -frames:v 1 -update 1 .\Unfold\Resources\Themes\Blurred\Christmas\01_christmas_cozy_blurred.png
 ```
 
 FFmpeg is alleen nodig om deze bestanden te maken, niet om de app te gebruiken.
@@ -448,16 +448,16 @@ De zichtbare vervaging schaalt mee wanneer de achtergrond wordt vergroot.
 
 De architectuur:
 
-- [ThemeCategory](../../ChristmasBox/Models/ThemeCategory.cs) bevat ook Wedding, Travel,
+- [ThemeCategory](../../Unfold/Models/ThemeCategory.cs) bevat ook Wedding, Travel,
   Graduation, Sports en BabyShower. Deze verschijnen pas in de UI zodra er
   definities en assets voor zijn geregistreerd.
-- [ThemeVariant](../../ChristmasBox/Models/ThemeVariant.cs) bevat de varianten.
-- [IThemeDefinition](../../ChristmasBox/Models/IThemeDefinition.cs) en
-  [ThemeDefinition](../../ChristmasBox/Models/ThemeDefinition.cs) beschrijven de
+- [ThemeVariant](../../Unfold/Models/ThemeVariant.cs) bevat de varianten.
+- [IThemeDefinition](../../Unfold/Models/IThemeDefinition.cs) en
+  [ThemeDefinition](../../Unfold/Models/ThemeDefinition.cs) beschrijven de
   categorie, variant, titel, beschrijving, afbeelding en zeven paletkleuren.
-- [ThemeRegistry](../../ChristmasBox/Services/ThemeRegistry.cs) is de bron voor de negen
+- [ThemeRegistry](../../Unfold/Services/ThemeRegistry.cs) is de bron voor de negen
   geldige combinaties en de opgegeven kleurpaletten. Nieuwe thema's voeg je hier toe.
-- [ThemeManager](../../ChristmasBox/Services/ThemeManager.cs) is een singleton. Het
+- [ThemeManager](../../Unfold/Services/ThemeManager.cs) is een singleton. Het
   materialiseert het gekozen palet als een ResourceDictionary met
   `PrimaryColor`, `SecondaryColor`, `AccentColor`, `HighlightColor`,
   `TextPrimaryColor`, `TextSecondaryColor`, `OverlayColor`, `MenuSurfaceColor`,
@@ -467,12 +467,12 @@ De architectuur:
   Het werkt dezelfde dictionary bij in plaats van dictionaries op te stapelen.
   De definitie blijft de enige bron voor paletten; afzonderlijke XAML-paletten
   zouden deze gegevens onnodig dupliceren.
-- [App.xaml](../../ChristmasBox/App.xaml) laadt gedeelde resources; de
-  [App-constructor](../../ChristmasBox/App.xaml.cs) koppelt het herstelde thema vóór
-  het eerste scherm. [Styles.xaml](../../ChristmasBox/Resources/Styles/Styles.xaml) en
-  [MainPage.xaml](../../ChristmasBox/Views/MainPage.xaml) gebruiken `DynamicResource`.
+- [App.xaml](../../Unfold/App.xaml) laadt gedeelde resources; de
+  [App-constructor](../../Unfold/App.xaml.cs) koppelt het herstelde thema vóór
+  het eerste scherm. [Styles.xaml](../../Unfold/Resources/Styles/Styles.xaml) en
+  [MainPage.xaml](../../Unfold/Views/MainPage.xaml) gebruiken `DynamicResource`.
   Ook het apparaatselectiescherm volgt het experience-thema.
-- [ExperienceColors.xaml](../../ChristmasBox/Resources/Styles/ExperienceColors.xaml)
+- [ExperienceColors.xaml](../../Unfold/Resources/Styles/ExperienceColors.xaml)
   bevat vaste semantische kleuren voor playback, transparantie, de sluitknop
   en verbindingsstatus. Sommige views leggen daarnaast specifieke
   weergavekleuren en overlays vast.

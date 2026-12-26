@@ -1,8 +1,8 @@
 using System.Globalization;
-using ChristmasBox.Models;
+using Unfold.Models;
 using Microsoft.Maui.Controls;
 
-namespace ChristmasBox.Converters;
+namespace Unfold.Converters;
 
 public sealed class PlaybackOrientationConverter : IValueConverter
 {

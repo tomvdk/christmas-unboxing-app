@@ -1,4 +1,4 @@
-namespace ChristmasBox.Services;
+namespace Unfold.Services;
 
 public static class ReactionRecordingDevelopmentOptions
 {
