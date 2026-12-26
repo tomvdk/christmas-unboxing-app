@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Unfold.Views.DeviceSelectionPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    xmlns:vm="clr-namespace:Unfold.ViewModels"
+    xmlns:models="clr-namespace:Unfold.Models"
+    x:DataType="vm:DeviceSelectionViewModel"
+    Shell.NavBarIsVisible="False"
+    NavigationPage.HasNavigationBar="False"
+    SafeAreaEdges="None"
+    Title="Kies je Unfold Box"
+    BackgroundColor="{DynamicResource PlaybackBackgroundColor}">
+    <Grid>
+        <controls:ThemeArtworkImage Source="{DynamicResource ThemeBackgroundImage}"
+                                    Aspect="AspectFill" InputTransparent="True" />
+        <BoxView Color="{DynamicResource OverlayColor}" Opacity="0.55"
+                 BackgroundColor="{DynamicResource TransparentColor}" InputTransparent="True" />
+        <Grid x:Name="WizardLayout" Padding="22,20,22,18" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+            <VerticalStackLayout x:Name="WizardHeader" Spacing="5">
+                <Grid ColumnDefinitions="*,Auto">
+                    <VerticalStackLayout Spacing="1">
+                        <Label x:Name="WizardBrand" Text="Unfold" FontSize="28" FontAttributes="Bold"
+                               TextColor="{DynamicResource TextPrimaryColor}" />
+                        <Label x:Name="WizardTagline" Text="Every gift has a story."
+                               TextColor="{DynamicResource TextSecondaryColor}" />
+                    </VerticalStackLayout>
+                    <Border x:Name="PreparationProgress" Grid.Column="1" Padding="10,5" VerticalOptions="Center"
+                            BackgroundColor="{DynamicResource SecondaryColor}"
+                            Stroke="{DynamicResource AccentColor}" StrokeThickness="1"
+                            StrokeShape="RoundRectangle 12" IsVisible="False">
+                        <Label Text="Stap 1 van 2" FontSize="12" FontAttributes="Bold"
+                               TextColor="{DynamicResource TextPrimaryColor}" />
+                    </Border>
+                </Grid>
+                <FlexLayout x:Name="PreparationSegments" Direction="Row" AlignItems="Center"
+                            SemanticProperties.Description="Stap 1 van 2" IsVisible="False">
+                    <Border FlexLayout.Grow="1" FlexLayout.Basis="0" HeightRequest="6" Margin="0,3,5,3"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 3"
+                            BackgroundColor="{DynamicResource AccentColor}" />
+                    <Border FlexLayout.Grow="1" FlexLayout.Basis="0" HeightRequest="6" Margin="0,3,5,3"
+                            StrokeThickness="0" StrokeShape="RoundRectangle 3"
+                            BackgroundColor="{DynamicResource SecondaryColor}" Opacity="0.55" />
+                </FlexLayout>
+                <Label x:Name="WizardStepTitle" Text="Kies je Unfold Box" FontSize="25"
+                       FontAttributes="Bold" TextColor="{DynamicResource TextPrimaryColor}" />
+                <Label x:Name="WizardStepDescription" Text="Kies de doos die jouw verhaal onthult."
+                       FontSize="14" TextColor="{DynamicResource TextSecondaryColor}" />
+            </VerticalStackLayout>
+            <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="14">
+                <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowSelectionControls}">
+                    <Label Text="{Binding StatusText}" TextColor="{DynamicResource TextSecondaryColor}" />
+                    <Button Text="App-instellingen openen" IsVisible="{Binding NeedsPermissionSettings}"
+                            Clicked="OnOpenSettingsClicked" />
+                    <ActivityIndicator IsRunning="{Binding IsScanning}" IsVisible="{Binding IsScanning}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <Button Text="Opnieuw zoeken" Command="{Binding ScanCommand}" />
+                        <Button Grid.Column="1" Text="Stop zoeken" Command="{Binding StopScanCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+                <CollectionView Grid.Row="1"
+                                ItemsSource="{Binding Devices}"
+                                IsVisible="{Binding ShowSelectionControls}"
+                                IsEnabled="{Binding CanSelectDevice}"
+                                SelectionMode="None">
+                    <CollectionView.EmptyView>
+                        <Label Text="Nog geen Unfold Box gevonden." Margin="0,24" HorizontalTextAlignment="Center" />
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="models:BleDeviceOption">
+                            <Border Padding="16" Margin="0,4" StrokeShape="RoundRectangle 20"
+                                    SemanticProperties.Hint="Tik om verbinding te maken">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding Source={RelativeSource AncestorType={x:Type vm:DeviceSelectionViewModel}}, Path=SelectDeviceCommand, x:DataType=vm:DeviceSelectionViewModel}"
+                                        CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <VerticalStackLayout Spacing="6">
+                                    <Label Text="{Binding DisplayName}" FontSize="18" FontAttributes="Bold" />
+                                    <Label Text="{Binding Details}" FontSize="12" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+                <Border Grid.Row="1" Padding="16" Margin="0,4" StrokeShape="RoundRectangle 20"
+                        Stroke="#4ADE80" StrokeThickness="3" VerticalOptions="Start"
+                        IsVisible="{Binding ShowConnectedDevice}"
+                        SemanticProperties.Description="Verbonden Unfold Box">
+                    <VerticalStackLayout Spacing="6" BindingContext="{Binding ConnectedDevice}"
+                                         x:DataType="models:BleDeviceOption">
+                        <Label Text="{Binding DisplayName}" FontSize="18" FontAttributes="Bold" />
+                        <Label Text="{Binding Details}" FontSize="12" />
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+            <VerticalStackLayout Grid.Row="2" Spacing="8">
+                <Label Text="{Binding DisconnectError}" IsVisible="{Binding HasDisconnectError}"
+                       TextColor="#F87171" />
+                <ActivityIndicator IsRunning="{Binding IsDeviceBusy}" IsVisible="{Binding IsDeviceBusy}" />
+                <Button Text="Annuleren" Clicked="OnCancelClicked"
+                        IsVisible="{Binding ShowCancelDeviceSelection}"
+                        BackgroundColor="Transparent" BorderColor="{DynamicResource AccentColor}"
+                        BorderWidth="2" TextColor="White">
+                    <Button.Triggers>
+                        <DataTrigger TargetType="Button" Binding="{Binding IsPreparing}" Value="True">
+                            <Setter Property="Text" Value="Wisselen annuleren" />
+                        </DataTrigger>
+                    </Button.Triggers>
+                    <Button.Shadow>
+                        <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
+                    </Button.Shadow>
+                </Button>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" MinimumHeightRequest="60"
+                      IsVisible="{Binding ShowChangeDevice}">
+                    <Button Text="Andere Unfold Box kiezen" Clicked="OnChangeDeviceClicked"
+                            Style="{StaticResource WizardPrimaryButtonStyle}" LineBreakMode="WordWrap" />
+                    <Button Grid.Column="1" Text="Verbinding verbreken" Command="{Binding DisconnectCommand}"
+                            Style="{StaticResource WizardPrimaryButtonStyle}" LineBreakMode="WordWrap" />
+                </Grid>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" MinimumHeightRequest="60"
+                      IsVisible="{Binding IsPreparing}">
+                    <Button Text="Voorbereiding annuleren" Clicked="OnCancelPreparationClicked"
+                            IsEnabled="{Binding CanCancelPreparation}"
+                            BackgroundColor="Transparent" BorderColor="{DynamicResource AccentColor}"
+                            BorderWidth="2" TextColor="White" LineBreakMode="WordWrap" />
+                    <Button Grid.Column="1" Text="Bekijk samenvatting" Clicked="OnShowSummaryClicked"
+                            IsEnabled="{Binding CanContinue}" LineBreakMode="WordWrap"
+                            Style="{StaticResource WizardPrimaryButtonStyle}">
+                        <Button.Shadow>
+                            <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
+                        </Button.Shadow>
+                    </Button>
+                </Grid>
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

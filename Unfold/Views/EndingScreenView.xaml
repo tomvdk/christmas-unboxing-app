@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Unfold.Views.EndingScreenView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    xmlns:models="clr-namespace:Unfold.Models"
+    x:DataType="models:ExperienceDefinition"
+    BackgroundColor="{DynamicResource PlaybackBackgroundColor}">
+    <Grid>
+        <controls:ThemeArtworkImage x:Name="ThemeBackground"
+                                    Source="{DynamicResource ThemeBackgroundImage}"
+                                    Aspect="AspectFill" InputTransparent="True" />
+        <BoxView Color="{DynamicResource OverlayColor}" Opacity="0.75"
+                 BackgroundColor="{DynamicResource TransparentColor}"
+                 InputTransparent="True" />
+        <Grid RowDefinitions="85*,15*">
+            <ScrollView x:Name="EndingTextScroll" Margin="32" VerticalOptions="Center"
+                        HorizontalOptions="Center" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout x:Name="EndingText" Spacing="24" Padding="0,24">
+                    <Label Text="{Binding EndingTitle}" FontSize="40" FontFamily="OpenSansSemibold"
+                           HorizontalTextAlignment="Center" LineBreakMode="WordWrap"
+                           TextColor="{DynamicResource TextPrimaryColor}"
+                           SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="{Binding EndingMessage}" FontSize="20" LineHeight="1.4"
+                           HorizontalTextAlignment="Center" LineBreakMode="WordWrap"
+                           TextColor="{DynamicResource TextSecondaryColor}" />
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+    </Grid>
+</ContentView>

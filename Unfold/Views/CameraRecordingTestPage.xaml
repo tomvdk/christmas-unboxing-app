@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Unfold.Views.CameraRecordingTestPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    BackgroundColor="Black"
+    Title="Camera PoC">
+    <Grid>
+        <ContentView x:Name="TestPlayerHost"
+                     HorizontalOptions="Fill" VerticalOptions="Fill" />
+
+        <Grid x:Name="PageControls" Padding="18" RowDefinitions="Auto,*,Auto">
+            <HorizontalStackLayout Spacing="8">
+                <Button Text="Terug" Clicked="OnBackClicked" />
+                <Label Text="CAMERA RECORDING PoC"
+                       TextColor="White"
+                       VerticalOptions="Center"
+                       FontAttributes="Bold" />
+            </HorizontalStackLayout>
+
+            <Border Grid.Row="2"
+                    Padding="14"
+                    StrokeThickness="0"
+                    BackgroundColor="#CC0B132B"
+                    HorizontalOptions="Fill">
+                <VerticalStackLayout Spacing="10">
+                    <HorizontalStackLayout Spacing="10">
+                        <CheckBox x:Name="ConsentCheck"
+                                  CheckedChanged="OnConsentChanged"
+                                  Color="White" />
+                        <Label Text="Ik geef expliciet toestemming voor deze opname, inclusief geluid indien geselecteerd."
+                               TextColor="White"
+                               VerticalOptions="Center"
+                               HorizontalOptions="Fill"
+                               LineBreakMode="WordWrap" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Spacing="10">
+                        <CheckBox x:Name="PreviewCheck" Color="White" />
+                        <Label Text="Cameravoorbeeld" TextColor="White" VerticalOptions="Center" />
+                        <CheckBox x:Name="AudioCheck" Color="White" />
+                        <Label Text="Met geluid" TextColor="White" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Picker x:Name="VideoPicker" Title="Kies een catalogusvideo"
+                                ItemDisplayBinding="{Binding Name}"
+                                SelectedIndexChanged="OnVideoSelectionChanged"
+                                TextColor="White" TitleColor="White" />
+                        <Button x:Name="PickLocalVideoButton" Grid.Column="1"
+                                Text="Kies MP4"
+                                Clicked="OnPickLocalVideoClicked" />
+                    </Grid>
+                    <Button x:Name="CombinedTestButton"
+                            Text="Test opname + video"
+                            IsEnabled="False"
+                            Clicked="OnCombinedTestClicked" />
+                    <HorizontalStackLayout Spacing="8">
+                        <Button x:Name="StartButton"
+                                Text="Start Recording"
+                                IsEnabled="False"
+                                Clicked="OnStartClicked" />
+                        <Button x:Name="StopButton"
+                                Text="Stop Recording"
+                                IsEnabled="False"
+                                Clicked="OnStopClicked" />
+                    </HorizontalStackLayout>
+                    <Button x:Name="ViewRecordingButton"
+                            Text="Bekijk opname"
+                            Clicked="OnViewRecordingClicked"
+                            HorizontalOptions="Start" />
+                    <Label x:Name="StatusLabel"
+                           Text="Voorbereiden..."
+                           TextColor="White"
+                           LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+        <Border x:Name="PreviewFrame" Opacity="0" Margin="18,32,18,18"
+                HorizontalOptions="Start" VerticalOptions="Start"
+                WidthRequest="100" HeightRequest="75"
+                Stroke="#80FFFFFF" StrokeThickness="1" StrokeShape="RoundRectangle 10"
+                InputTransparent="True">
+            <controls:CameraRecordingPreview x:Name="CameraPreview" />
+        </Border>
+        <Grid x:Name="FullscreenControls" IsVisible="False"
+              Padding="18,32,18,18" RowDefinitions="Auto,*">
+            <HorizontalStackLayout x:Name="FullscreenRecordingControls"
+                                   HorizontalOptions="Start" VerticalOptions="Start" Spacing="4">
+                <Label Text="● REC" TextColor="White" BackgroundColor="#B00020"
+                       Padding="10,6" FontAttributes="Bold" VerticalOptions="Center" />
+                <Button Text="&#x25A0;" Clicked="OnStopClicked"
+                        WidthRequest="44" HeightRequest="44"
+                        MinimumWidthRequest="44" MinimumHeightRequest="44"
+                        Padding="0" SemanticProperties.Description="Opname stoppen" />
+            </HorizontalStackLayout>
+            <Button Text="Sluiten" Clicked="OnExitFullscreenClicked"
+                    HorizontalOptions="End" VerticalOptions="Start" />
+            <Label x:Name="FullscreenStatus" Grid.Row="1" TextColor="White"
+                   BackgroundColor="#CC0B132B" Padding="8"
+                   HorizontalOptions="Start" VerticalOptions="End" />
+        </Grid>
+    </Grid>
+</ContentPage>

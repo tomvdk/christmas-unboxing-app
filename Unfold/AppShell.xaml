@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="Unfold.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:views="clr-namespace:Unfold.Views"
+    Shell.FlyoutBehavior="Disabled"
+    Title="Unfold">
+
+    <ShellContent
+        Title="Welkom"
+        ContentTemplate="{DataTemplate views:WelcomePage}"
+        Route="WelcomePage" />
+
+    <ShellContent
+        Title="Start"
+        ContentTemplate="{DataTemplate views:ExperiencesPage}"
+        Route="ExperiencesPage" />
+
+    <ShellContent
+        Title="Verhaal"
+        ContentTemplate="{DataTemplate views:ExperienceDetailPage}"
+        Route="ExperienceDetailPage" />
+
+    <ShellContent
+        Title="Verhaal"
+        ContentTemplate="{DataTemplate views:MainPage}"
+        Route="MainPage" />
+
+    <ShellContent
+        Title="Camera PoC"
+        ContentTemplate="{DataTemplate views:CameraRecordingTestPage}"
+        Route="CameraRecordingTestPage"
+        Shell.NavBarIsVisible="False"
+        Shell.TabBarIsVisible="False" />
+
+</Shell>

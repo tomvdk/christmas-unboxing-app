@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="Unfold.Views.ExperienceDetailPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    xmlns:vm="clr-namespace:Unfold.ViewModels"
+    x:DataType="vm:ExperienceDetailViewModel"
+    Shell.NavBarIsVisible="False"
+    Shell.TabBarIsVisible="False"
+    NavigationPage.HasNavigationBar="False"
+    BackgroundColor="#0B132B"
+    Title="Verhaal">
+    <ContentPage.Resources>
+        <Style x:Key="DetailActionButtonStyle" TargetType="Button"
+               BasedOn="{StaticResource Microsoft.Maui.Controls.Button}">
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.65" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+    </ContentPage.Resources>
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Spacing="0" Padding="0,0,0,24">
+                <Grid HeightRequest="280" IsClippedToBounds="True">
+                    <Image Source="{Binding Card.Image}" Aspect="AspectFill" InputTransparent="True" />
+                    <BoxView Color="Black" Opacity="0.45"
+                             BackgroundColor="{DynamicResource TransparentColor}" InputTransparent="True" />
+                    <VerticalStackLayout Padding="22" Spacing="6" VerticalOptions="End"
+                                         InputTransparent="True">
+                        <Label Text="{Binding Card.Name}" FontSize="30" FontAttributes="Bold"
+                               TextColor="White" />
+                        <Label Text="{Binding Card.Theme}" FontSize="15" TextColor="White" />
+                    </VerticalStackLayout>
+                    <Button Text="Terug" Clicked="OnBackClicked" IsEnabled="{Binding IsNotBusy}"
+                            HorizontalOptions="Start" VerticalOptions="Start" Margin="16"
+                            BackgroundColor="#990B132B" TextColor="White" />
+                </Grid>
+
+                <VerticalStackLayout Padding="22,22,22,0" Spacing="18">
+                    <Label Text="Jouw verhaal" FontSize="21" FontAttributes="Bold" TextColor="White" />
+                    <Border BackgroundColor="#111827" Stroke="{DynamicResource SecondaryColor}"
+                            StrokeShape="RoundRectangle 20" Padding="18">
+                        <VerticalStackLayout Spacing="14">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="Video" FontSize="12" TextColor="{DynamicResource TextSecondaryColor}" />
+                                <Label Text="{Binding VideoName}" FontSize="15" TextColor="White" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="Titel" FontSize="12" TextColor="{DynamicResource TextSecondaryColor}" />
+                                <Label Text="{Binding EndingTitle}" FontSize="15" TextColor="White" />
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="Boodschap" FontSize="12" TextColor="{DynamicResource TextSecondaryColor}" />
+                                <Label Text="{Binding EndingMessage}" FontSize="15" TextColor="White" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
+                        <Button Text="Voorbereiden" ImageSource="detail_prepare.png" ContentLayout="Top,4"
+                                Clicked="OnPrepareClicked" IsEnabled="{Binding IsNotBusy}"
+                                Style="{StaticResource DetailActionButtonStyle}"
+                                BackgroundColor="{Binding Card.AccentColor}"
+                                TextColor="#0B132B" FontAttributes="Bold" CornerRadius="16"
+                                MinimumHeightRequest="104" LineBreakMode="WordWrap">
+                            <Button.Shadow>
+                                <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
+                            </Button.Shadow>
+                        </Button>
+                        <Button Grid.Column="1" Text="Bewerken" ImageSource="detail_edit.png" ContentLayout="Top,4"
+                                Clicked="OnEditClicked" IsEnabled="{Binding IsNotBusy}"
+                                Style="{StaticResource DetailActionButtonStyle}"
+                                BackgroundColor="#1B263B" TextColor="White" CornerRadius="16"
+                                MinimumHeightRequest="104" LineBreakMode="WordWrap" />
+                        <Button Grid.Row="1" Text="Dupliceren" ImageSource="detail_duplicate.png" ContentLayout="Top,4"
+                                Clicked="OnDuplicateClicked" IsEnabled="{Binding IsNotBusy}"
+                                Style="{StaticResource DetailActionButtonStyle}"
+                                BackgroundColor="#1B263B" TextColor="White" CornerRadius="16"
+                                MinimumHeightRequest="104" LineBreakMode="WordWrap" />
+                        <Button Grid.Row="1" Grid.Column="1" Text="Verwijderen"
+                                ImageSource="detail_delete.png" ContentLayout="Top,4"
+                                Clicked="OnDeleteClicked" IsEnabled="{Binding IsNotBusy}"
+                                Style="{StaticResource DetailActionButtonStyle}"
+                                BackgroundColor="#35202A" TextColor="#F87171" CornerRadius="16"
+                                MinimumHeightRequest="104" LineBreakMode="WordWrap" />
+                    </Grid>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid x:Name="PreparationTransitionOverlay" IsVisible="False"
+              BackgroundColor="{DynamicResource PlaybackBackgroundColor}">
+            <controls:ThemeArtworkImage Source="{Binding Card.Image}"
+                                        Aspect="AspectFill" InputTransparent="True" />
+            <BoxView Color="{DynamicResource OverlayColor}" Opacity="0.55"
+                     BackgroundColor="{DynamicResource TransparentColor}" InputTransparent="True" />
+            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="12">
+                <ActivityIndicator IsRunning="{Binding Source={x:Reference PreparationTransitionOverlay}, Path=IsVisible, x:DataType=Grid}" />
+                <Label x:Name="PreparationTransitionMessage" Text="Je verhaal voorbereiden…"
+                       TextColor="White" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+        </Grid>
+        <controls:UnfoldDialog x:Name="DialogHost" />
+    </Grid>
+</ContentPage>

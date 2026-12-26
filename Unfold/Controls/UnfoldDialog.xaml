@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="Unfold.Controls.UnfoldDialog"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:Unfold.Controls"
+    x:DataType="controls:UnfoldDialogRequest"
+    IsVisible="False">
+    <ContentView.Resources>
+        <Style x:Key="DialogButton" TargetType="Button"
+               BasedOn="{StaticResource Microsoft.Maui.Controls.Button}">
+            <Setter Property="MinimumHeightRequest" Value="52" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{DynamicResource OverlayColor}" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource AccentColor}" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="Shadow">
+                <Setter.Value>
+                    <Shadow Brush="Black" Offset="0,3" Radius="8" Opacity="0.25" />
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger TargetType="Button"
+                             Binding="{Binding Style, x:DataType=controls:UnfoldDialogButton}"
+                             Value="{x:Static controls:UnfoldDialogButtonStyle.Secondary}">
+                    <Setter Property="BackgroundColor" Value="Transparent" />
+                    <Setter Property="BorderColor" Value="{DynamicResource AccentColor}" />
+                    <Setter Property="BorderWidth" Value="2" />
+                    <Setter Property="TextColor" Value="White" />
+                    <Setter Property="Shadow" Value="{x:Null}" />
+                </DataTrigger>
+                <DataTrigger TargetType="Button"
+                             Binding="{Binding Style, x:DataType=controls:UnfoldDialogButton}"
+                             Value="{x:Static controls:UnfoldDialogButtonStyle.Danger}">
+                    <Setter Property="BackgroundColor" Value="#7F1D1D" />
+                    <Setter Property="TextColor" Value="White" />
+                    <Setter Property="Shadow" Value="{x:Null}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </ContentView.Resources>
+    <Grid>
+        <BoxView x:Name="Backdrop" Color="Black" Opacity="0"
+                 BackgroundColor="{DynamicResource TransparentColor}">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnBackdropTapped" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+        <Border x:Name="DialogSurface" BackgroundColor="#111827"
+                StrokeThickness="0" StrokeShape="RoundRectangle 24"
+                Padding="24" Margin="24" MaximumWidthRequest="480"
+                HorizontalOptions="Fill" VerticalOptions="Center">
+            <Border.Shadow>
+                <Shadow Brush="Black" Offset="0,6" Radius="18" Opacity="0.4" />
+            </Border.Shadow>
+            <ScrollView VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout Spacing="16">
+                    <Label Text="{Binding Title}" FontSize="22" FontAttributes="Bold"
+                           TextColor="White" SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="{Binding Message}" FontSize="16" TextColor="#D6DCE7" />
+                    <Entry x:Name="InputField" Text="{Binding InitialValue, Mode=OneWay}"
+                           IsVisible="{Binding HasInput}" TextColor="White"
+                           BackgroundColor="#0B132B" />
+                    <VerticalStackLayout Spacing="10" BindableLayout.ItemsSource="{Binding Buttons}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="controls:UnfoldDialogButton">
+                                <Button Text="{Binding Text}" Style="{StaticResource DialogButton}"
+                                        Clicked="OnActionClicked" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Border>
+    </Grid>
+</ContentView>
